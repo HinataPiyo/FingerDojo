@@ -36,6 +36,6 @@ public class DifficultyButton : MonoBehaviour
             return;
         }
 
-        TitleUIManager.instance.SetDifficultyMode(difficulty);
+        TitleUIManager.Instance.SetDifficultyMode(difficulty);
     }
 }

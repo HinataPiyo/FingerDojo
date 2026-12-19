@@ -17,7 +17,7 @@ public partial class GameManager : SceneSingleton<GameManager>
     protected override void OnSingletonAwake()
     {
         // 敵データの初期化処理
-        enemyHealth.Initialize(TitleUIManager.instance?.SelectEnemyData);
+        enemyHealth.Initialize(TitleUIManager.Instance?.SelectEnemyData);
     }
 
     public void StartMomentTime()

@@ -1131,6 +1131,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3040ec8ab60b68941a9fb6b638088d79, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  dontDestroy: 0
   source_SE: {fileID: 1146944752}
   source_BGM: {fileID: 1146944753}
   audioList: {fileID: 11400000, guid: 976b244d57b95614584580525657d387, type: 2}
@@ -2361,6 +2362,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7301e0998a1cc4149988d0a4ad361d2d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  dontDestroy: 1
   homeCnavas: {fileID: 286458881}
   difficultyCanvas: {fileID: 1428789608}
 --- !u!4 &2071337288

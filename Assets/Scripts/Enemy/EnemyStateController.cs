@@ -9,13 +9,21 @@ public class EnemyStateController : MonoBehaviour
     [Header("Animator")]
     [SerializeField] Animator handAnim;
 
+    [Header("Data")]
+    [SerializeField] EnemyProfileSO enemyProfile;
+
     float _stateTime;
-    bool stateEnter;
     Break cmd_Break;
     Attack cmd_Attack;
     EnemyHealth e_Health;
     public BattleState State { get; private set; } = BattleState.Idle;
     public Animator E_Animator => handAnim;
+
+    public EnemyProfileSO e_profile => enemyProfile;
+    
+    // --- Health ---
+    public void Heal(float amount) => e_Health.Healing(amount);
+    public void TakeDamage(float amount) => e_Health.TakeDamage(amount);
 
     void Awake()
     {
@@ -30,16 +38,10 @@ public class EnemyStateController : MonoBehaviour
     /// </summary>
     void Initialize()
     {
-
+        IEnemyModule[] modules = GetComponents<IEnemyModule>();
+        foreach (var m in modules) m.Initialize(this);
     }
 
-    void LateUpdate()
-    {
-        if (_stateTime != 0)
-        {
-            stateEnter = false;
-        }
-    }
 
     /// <summary>
     /// ステートの切り替え
@@ -50,7 +52,6 @@ public class EnemyStateController : MonoBehaviour
 
         State = nextState;
         _stateTime = 0;
-        stateEnter = true;
         _cmd?.Execute();
     }
 
@@ -76,7 +77,7 @@ public class EnemyStateController : MonoBehaviour
                 break;
             case BattleState.Counter:
                 // カウンターの持続時間が過ぎればIdleに戻る
-                if (_stateTime > e_Health.E_Profile.Status.CounterStateDuration
+                if (_stateTime > e_profile.Status.CounterStateDuration
                 && State != BattleState.Counter_Success)
                 {
                     StateChange(BattleState.Idle, null);
@@ -84,20 +85,20 @@ public class EnemyStateController : MonoBehaviour
                 break;
             case BattleState.Counter_Success:
                 // カウンター持続時間が過ぎたらIdleに戻る
-                if (_stateTime > e_Health.E_Profile.Status.CounterStateDuration)
+                if (_stateTime > e_profile.Status.CounterStateDuration)
                 {
                     StateChange(BattleState.Idle, null);
                 }
                 break;
             case BattleState.Hit:
-                if (_stateTime > e_Health.E_Profile.Status.HitDuration)
+                if (_stateTime > e_profile.Status.HitDuration)
                 {
                     StateChange(BattleState.Idle, null);
                 }
                 break;
             case BattleState.Break:
                 // 設定したブレイク時間が過ぎればIdleに戻る
-                if (_stateTime > e_Health.E_Profile.Status.BreakTime)
+                if (_stateTime > e_profile.Status.BreakTime)
                 {
                     cmd_Break.DurationEvent();
                 }

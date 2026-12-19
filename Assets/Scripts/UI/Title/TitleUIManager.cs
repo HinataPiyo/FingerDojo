@@ -5,28 +5,15 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// タイトルシーンの全てのUIを管理するクラス
 /// </summary>
-public class TitleUIManager : MonoBehaviour
+public class TitleUIManager : SceneSingleton<TitleUIManager>
 {
-    public static TitleUIManager instance { get; private set; }
     [SerializeField] Canvas homeCnavas;
     [SerializeField] Canvas difficultyCanvas;
 
     public EenmyDifficultyListSO.Data SelectEnemyData { get; private set; }
 
-    void Awake()
+    protected override void OnSingletonAwake()
     {
-        if (instance != null && instance != this)
-        {
-            // Scene再読込時は生存中のManagerへ新SceneのCanvas参照を引き継いで複製を破棄する。
-            instance.homeCnavas = homeCnavas;
-            instance.difficultyCanvas = difficultyCanvas;
-            instance.Initialize();
-            Destroy(gameObject);
-            return;
-        }
-
-        instance = this;
-        DontDestroyOnLoad(gameObject);
         Initialize();
     }
 

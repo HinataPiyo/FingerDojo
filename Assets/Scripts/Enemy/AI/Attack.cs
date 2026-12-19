@@ -6,10 +6,9 @@ namespace EnemyAction
     /// <summary>
     /// Enemy attack timing, telegraph, and animation-event damage.
     /// </summary>
-    public class Attack : MonoBehaviour, ICommand
+    public class Attack : MonoBehaviour, IEnemyModule, ICommand
     {
-        EnemyStateController e_StateCtrl;
-        EnemyHealth e_Health;
+        public EnemyStateController e_ctrl { get; private set; }
         Coroutine attackFlow;
         // 各段の強さは予兆を出す時点で決め、ダメージ時に引き直さない。
         float attackRoll;
@@ -27,14 +26,13 @@ namespace EnemyAction
         public bool IsTelegraphActive => isTelegraphActive;
         public float StateDuration =>
             // Scene上の状態タイマーを、予兆・攻撃・段間待機の合計に合わせる。
-            stageCount * (e_Health.E_Profile.AttackTelegraphDuration + e_Health.E_Profile.AttackStateDuration)
+            stageCount * (e_ctrl.e_profile.AttackTelegraphDuration + e_ctrl.e_profile.AttackStateDuration)
             + (stageCount - 1) * 0.35f
             + 0.1f;
 
-        void Awake()
+        public void Initialize(EnemyStateController e)
         {
-            e_StateCtrl = GetComponent<EnemyStateController>();
-            e_Health = GetComponent<EnemyHealth>();
+            e_ctrl = e;
         }
 
         public void DecideDamageAmount()
@@ -44,7 +42,7 @@ namespace EnemyAction
 
             damagePending = false;
             stageDamageResolved = true;
-            CombatCalculator.instance.EnemyToPlayerAttack(attackRoll);
+            CombatCalculator.Instance.EnemyToPlayerAttack(attackRoll);
             if (currentStage == stageCount)
             {
                 ResolveAction();
@@ -82,7 +80,7 @@ namespace EnemyAction
         public bool CancelTelegraphForCounter()
         {
             // 敵が攻撃予兆中のときだけ攻撃列を止め、強制Counterに譲る。
-            if (e_StateCtrl.State != BattleState.Attack || !isTelegraphActive) return false;
+            if (e_ctrl.State != BattleState.Attack || !isTelegraphActive) return false;
 
             isTelegraphActive = false;
             damagePending = false;
@@ -122,7 +120,7 @@ namespace EnemyAction
                 GameUIManager.Instance.ShowEnemyTelegraph(band + stageLabel);
 
                 // 予兆時間は難易度プロフィールで決まり、敵側状態時間と同じ攻撃列で進む。
-                float remaining = e_Health.E_Profile.AttackTelegraphDuration;
+                float remaining = e_ctrl.e_profile.AttackTelegraphDuration;
                 while (remaining > 0f)
                 {
                     if (ShouldStopAttackFlow()) yield break;
@@ -133,10 +131,10 @@ namespace EnemyAction
                 isTelegraphActive = false;
                 damagePending = true;
                 GameUIManager.Instance.ClearEnemyTelegraph();
-                e_StateCtrl.E_Animator.SetTrigger("Attack");
+                e_ctrl.E_Animator.SetTrigger("Attack");
 
                 // アニメーションイベントが先に来れば即時解決し、来なければ時間切れで補完する。
-                float attackRemaining = e_Health.E_Profile.AttackStateDuration;
+                float attackRemaining = e_ctrl.e_profile.AttackStateDuration;
                 while (attackRemaining > 0f && !stageDamageResolved)
                 {
                     if (ShouldStopAttackFlow()) yield break;
@@ -156,7 +154,7 @@ namespace EnemyAction
 
         bool ShouldStopAttackFlow()
         {
-            if (!GameManager.Instance.isGameEnd && e_StateCtrl.State == BattleState.Attack) return false;
+            if (!GameManager.Instance.isGameEnd && e_ctrl.State == BattleState.Attack) return false;
 
             // 被弾などでAttack状態を離れたら、未解決の後続攻撃を中止する。
             isTelegraphActive = false;

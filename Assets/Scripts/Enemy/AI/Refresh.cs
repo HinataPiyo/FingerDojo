@@ -8,8 +8,6 @@ namespace EnemyAction
     {
         [SerializeField] Transform refreshPos;
         [SerializeField] GameObject effect_Refresh;
-        EnemyStateController e_StateCtrl;
-        EnemyHealth e_Health;
 
         GameObject refresh_Particle;
         Coroutine cor_Refresh;
@@ -18,16 +16,13 @@ namespace EnemyAction
 
         public bool isRefresh { get; private set; }
 
-        void Awake()
-        {
-            e_StateCtrl = GetComponent<EnemyStateController>();
-            e_Health = GetComponent<EnemyHealth>();
-        }
+        public EnemyStateController e_ctrl { get; private set; }
 
-        void Start()
+        public void Initialize(EnemyStateController e)
         {
+            e_ctrl = e;
             // EnemyProfileが確定した後に、この戦闘で使える回復量を初期化する。
-            remainingHealAmount = e_Health.E_Profile.Status.RefreshAmount;
+            remainingHealAmount = e_ctrl.e_profile.Status.RefreshAmount;
         }
 
         public void Execute()
@@ -38,7 +33,7 @@ namespace EnemyAction
                 cor_Refresh = null;
             }
 
-            e_StateCtrl.E_Animator.SetBool("Refresh", true);
+            e_ctrl.E_Animator.SetBool("Refresh", true);
             cor_Refresh = StartCoroutine(RefreshFlow());
             refresh_Particle = Instantiate(effect_Refresh, refreshPos.position, Quaternion.identity);
         }
@@ -50,18 +45,19 @@ namespace EnemyAction
         {
             isRefresh = true;
 
-            float healPerSecond = e_Health.E_Profile.Status.RefreshAmount / e_Health.E_Profile.Status.RefreshTime;
+            float healPerSecond = e_ctrl.e_profile.Status.RefreshAmount / e_ctrl.e_profile.Status.RefreshTime;
             float timer = 0f;
 
-            while (timer < e_Health.E_Profile.Status.RefreshTime
+            while (timer < e_ctrl.e_profile.Status.RefreshTime
                 && remainingHealAmount > 0f
                 && !GameManager.Instance.isGameEnd)
             {
                 // フレーム時間と残り予算の両方で上限をかけ、時間経過に応じて回復させる。
-                float elapsed = Mathf.Min(Time.deltaTime, e_Health.E_Profile.Status.RefreshTime - timer);
+                float elapsed = Mathf.Min(Time.deltaTime, e_ctrl.e_profile.Status.RefreshTime - timer);
                 float requestedHealing = Mathf.Min(healPerSecond * elapsed, remainingHealAmount);
                 // HP上限で実際に増えなかった分は消費扱いにせず、実回復量だけ予算から引く。
-                remainingHealAmount -= e_Health.Healing(requestedHealing);
+                e_ctrl.Heal(requestedHealing);
+                remainingHealAmount -= requestedHealing;
 
                 timer += elapsed;
                 yield return null;
@@ -93,12 +89,12 @@ namespace EnemyAction
             if (completed)
             {
                 // 一回分の時間を最後まで使い切った場合だけ、次の回復用予算を補充する。
-                remainingHealAmount = e_Health.E_Profile.Status.RefreshAmount;
+                remainingHealAmount = e_ctrl.e_profile.Status.RefreshAmount;
             }
 
             Destroy(refresh_Particle);
-            e_StateCtrl.E_Animator.SetBool("Refresh", false);
-            e_StateCtrl.StateChange(BattleState.Idle, null);
+            e_ctrl.E_Animator.SetBool("Refresh", false);
+            e_ctrl.StateChange(BattleState.Idle, null);
             isRefresh = false;
         }
     }

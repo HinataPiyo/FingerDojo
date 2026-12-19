@@ -39,7 +39,7 @@ namespace Command
         /// </summary>
         public void CheckBreak()
         {
-            if (GameManager.Instance.EnemyHealth.E_State == BattleState.Counter)    // 敵がカウンター状態
+            // if (GameManager.Instance.EnemyHealth.E_State == BattleState.Counter)    // 敵がカウンター状態
             {
                 if (p_ctrl.State == BattleState.Break) return;
 

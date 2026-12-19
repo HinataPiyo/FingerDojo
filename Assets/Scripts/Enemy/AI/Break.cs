@@ -3,23 +3,22 @@ using UnityEngine;
 
 namespace EnemyAction
 {
-    public class Break : MonoBehaviour, ICommand
+    public class Break : MonoBehaviour, IEnemyModule, ICommand
     {
         [SerializeField] TextMeshProUGUI breakCount_Text;
-        EnemyStateController e_StateCtrl;
+        public EnemyStateController e_ctrl { get; private set; }
         EnemyHealth e_Health;
         int nowCounterCount;
 
-        void Awake()
+        public void Initialize(EnemyStateController e)
         {
-            e_StateCtrl = GetComponent<EnemyStateController>();
-            e_Health = GetComponent<EnemyHealth>();
+            e_ctrl = e;
             ResetBreakCountUI();
         }
 
         public void Execute()
         {
-            e_StateCtrl.E_Animator.SetBool("Break", true);
+            e_ctrl.E_Animator.SetBool("Break", true);
         }
 
         /// <summary>
@@ -28,21 +27,21 @@ namespace EnemyAction
         public void DurationEvent()
         {
             ResetBreakCountUI();     // テキストを初期化
-            e_StateCtrl.E_Animator.SetBool("Break", false);
-            e_StateCtrl.StateChange(BattleState.Idle, null);
+            e_ctrl.E_Animator.SetBool("Break", false);
+            e_ctrl.StateChange(BattleState.Idle, null);
         }
 
         public void CheckBreak()
         {
             if (GameManager.Instance.PlayerHealth.P_State == BattleState.Counter)
             {
-                if (e_StateCtrl.State == BattleState.Break) return;
+                if (e_ctrl.State == BattleState.Break) return;
 
                 nowCounterCount++;
-                breakCount_Text.text = (e_Health.E_Profile.Status.MaxBreakCount - nowCounterCount).ToString();
+                breakCount_Text.text = (e_ctrl.e_profile.Status.MaxBreakCount - nowCounterCount).ToString();
 
                 // 最大カウント数を超えていたら
-                if (e_Health.E_Profile.Status.MaxBreakCount == nowCounterCount)
+                if (e_ctrl.e_profile.Status.MaxBreakCount == nowCounterCount)
                 {
                     StartBreak();        // Breakする
                     breakCount_Text.text = "0";
@@ -56,7 +55,7 @@ namespace EnemyAction
         void StartBreak()
         {
             // ステートをブレイク状態にする
-            e_StateCtrl.StateChange(BattleState.Break, this);
+            e_ctrl.StateChange(BattleState.Break, this);
             nowCounterCount = 0;
         }
 
@@ -65,7 +64,7 @@ namespace EnemyAction
         /// </summary>
         public void ResetBreakCountUI()
         {
-            breakCount_Text.text = e_Health.E_Profile.Status.MaxBreakCount.ToString();
+            breakCount_Text.text = e_ctrl.e_profile.Status.MaxBreakCount.ToString();
         }
     }
 }

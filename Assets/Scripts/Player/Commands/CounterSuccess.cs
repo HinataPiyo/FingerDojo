@@ -33,7 +33,7 @@ namespace Command
             // カウンター中だった場合
             if (p_ctrl.State == BattleState.Counter)
             {
-                CombatCalculator.instance.PlayerToEnemyCounter();
+                CombatCalculator.Instance.PlayerToEnemyCounter();
                 p_ctrl.StateChange(BattleState.Counter_Success, this);
                 return true;
             }

@@ -3,22 +3,14 @@ using Unity.Cinemachine;
 using UnityEngine;
 
 [RequireComponent(typeof(CinemachineBasicMultiChannelPerlin))]
-public class CameraShake : MonoBehaviour
+public class CameraShake : SceneSingleton<CameraShake>
 {
-    public static CameraShake instance { get; private set; }
 
     CinemachineBasicMultiChannelPerlin perlin;
     Coroutine cor_PlayShake;
 
     void Awake()
     {
-        if (instance == null) instance = this;
-        else
-        {
-            Destroy(gameObject);
-            return;
-        }
-
         perlin = GetComponent<CinemachineBasicMultiChannelPerlin>();
     }
 

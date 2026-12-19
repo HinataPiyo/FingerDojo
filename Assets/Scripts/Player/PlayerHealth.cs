@@ -86,7 +86,7 @@ public class PlayerHealth : MonoBehaviour, IDamageble
 
         Instantiate(effect_Hit, handPos.position, Quaternion.identity);     // Hitエフェクト
         AudioManager.Instance.PlaySE("hit");
-        CameraShake.instance.Shake(0.2f, 1f, 5f);       // カメラシェイク
+        CameraShake.Instance.Shake(0.2f, 1f, 5f);       // カメラシェイク
     }
 
     /// <summary>

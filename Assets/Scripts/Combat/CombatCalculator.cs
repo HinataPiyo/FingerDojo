@@ -3,22 +3,10 @@ using UnityEngine;
 /// <summary>
 /// 計算を集約させるスクリプト
 /// </summary>
-public class CombatCalculator : MonoBehaviour
+public class CombatCalculator : SceneSingleton<CombatCalculator>
 {
-    public static CombatCalculator instance { get; private set; }
-    [SerializeField] EnemyHealth e_Health;
-    [SerializeField] PlayerHealth p_Health;
-
-
-    void Awake()
-    {
-        if (instance == null) instance = this;
-        else
-        {
-            Destroy(gameObject);
-            return;
-        }
-    }
+    [SerializeField] EnemyStateController e_ctrl;
+    [SerializeField] PlayerStateController p_ctrl;
 
     /// <summary>
     /// プレイヤーから敵にダメージ
@@ -26,7 +14,7 @@ public class CombatCalculator : MonoBehaviour
     /// <param name="power"></param>
     public void PlayerToEnemyAttack(float power)
     {
-        e_Health.TakeDamage(p_Health.P_Data.Status.Strength * power);
+        e_ctrl.TakeDamage(p_ctrl.p_data.Status.Strength * power);
     }
 
     /// <summary>
@@ -35,7 +23,7 @@ public class CombatCalculator : MonoBehaviour
     /// <param name="power"></param>
     public void EnemyToPlayerAttack(float power)
     {
-        p_Health.TakeDamage(e_Health.E_Profile.Status.Strength * power);
+        p_ctrl.TakeDamage(e_ctrl.e_profile.Status.Strength * power);
     }
 
     /// <summary>
@@ -43,7 +31,7 @@ public class CombatCalculator : MonoBehaviour
     /// </summary>
     public void PlayerToEnemyCounter()
     {
-        e_Health.TakeDamage(p_Health.P_Data.Status.Strength * 0.25f);
+        e_ctrl.TakeDamage(p_ctrl.p_data.Status.Strength * 0.25f);
     }
 
     /// <summary>
@@ -51,6 +39,6 @@ public class CombatCalculator : MonoBehaviour
     /// </summary>
     public void EnemyToPlayerCounter()
     {
-        p_Health.TakeDamage(e_Health.E_Profile.Status.Strength * 0.25f);
+        p_ctrl.TakeDamage(e_ctrl.e_profile.Status.Strength * 0.25f);
     }
 }

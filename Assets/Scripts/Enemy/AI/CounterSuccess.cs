@@ -2,21 +2,21 @@ using UnityEngine;
 
 namespace EnemyAction
 {
-    public class CounterSuccess : MonoBehaviour, ICommand
+    public class CounterSuccess : MonoBehaviour, IEnemyModule, ICommand
     {
         [SerializeField] Transform counterPos;
         [SerializeField] GameObject effect_Counter_Success;
-        EnemyStateController e_StateCtrl;
+        public EnemyStateController e_ctrl { get; private set; }
 
-        void Awake()
+        public void Initialize(EnemyStateController e)
         {
-            e_StateCtrl = GetComponent<EnemyStateController>();
+            e_ctrl = e;
         }
 
         public void Execute()
         {
             Debug.Log("確認");
-            e_StateCtrl.E_Animator.SetTrigger("Counter_Success");
+            e_ctrl.E_Animator.SetTrigger("Counter_Success");
             GameUIManager.Instance.ActiveCounterText();     // カウンターテキストをアクティブ化
             AudioManager.Instance.PlaySE("counter_success");
             Instantiate(effect_Counter_Success, counterPos.position, Quaternion.identity);      // エフェクトを生成
@@ -28,10 +28,10 @@ namespace EnemyAction
         {
             // カウンター中だった場合
             // 現 : カウンターは「指撃」ボタンが押された時に判定がとられる
-            if (e_StateCtrl.State == BattleState.Counter)
+            if (e_ctrl.State == BattleState.Counter)
             {
-                CombatCalculator.instance.EnemyToPlayerCounter();
-                e_StateCtrl.StateChange(BattleState.Counter_Success, this);
+                CombatCalculator.Instance.EnemyToPlayerCounter();
+                e_ctrl.StateChange(BattleState.Counter_Success, this);
                 return true;
             }
 

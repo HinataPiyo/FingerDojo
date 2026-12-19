@@ -4,7 +4,7 @@ using UnityEngine;
 public class PlayerStateController : MonoBehaviour
 {
     [Header("アニメーション"), SerializeField] Animator handAnim;
-    PlayerHealth p_Health;
+    PlayerHealth p_health;
     Break cmd_break;
 
     float _stateTime;
@@ -12,13 +12,15 @@ public class PlayerStateController : MonoBehaviour
     
     public Animator P_Animator => handAnim;
     public BattleState State { get; private set; } = BattleState.Idle;
-    public PlayerDataSO p_data => p_Health.P_Data;
+    public PlayerDataSO p_data => p_health.P_Data;
 
-    public void Heal(float amount) => p_Health.Healing(amount);
+    // --- Health ---
+    public void Heal(float amount) => p_health.Healing(amount);
+    public void TakeDamage(float amount) => p_health.TakeDamage(amount);
 
     void Awake()
     {
-        p_Health = GetComponent<PlayerHealth>();
+        p_health = GetComponent<PlayerHealth>();
         cmd_break = GetComponent<Break>();
 
         Initialize();
@@ -74,7 +76,7 @@ public class PlayerStateController : MonoBehaviour
                 break;
             case BattleState.Counter:
                 // counterDurationの間 CMD UI は非アクティブ
-                if (_stateTime > p_Health.P_Data.Status.CounterStateDuration
+                if (_stateTime > p_health.P_Data.Status.CounterStateDuration
                 && State != BattleState.Counter_Success)
                 {
                     // カウンターボタンは押したものの失敗してしまったらIdleになる
@@ -82,11 +84,11 @@ public class PlayerStateController : MonoBehaviour
                 }
                 break;
             case BattleState.Counter_Success:
-                if (_stateTime > p_Health.P_Data.Status.CounterStateDuration)
+                if (_stateTime > p_health.P_Data.Status.CounterStateDuration)
                     StateChange(BattleState.Idle, null);
                 break;
             case BattleState.Hit:
-                if (_stateTime > p_Health.P_Data.Status.HitDuration)
+                if (_stateTime > p_health.P_Data.Status.HitDuration)
                 {
                     GameUIManager.Instance.SetCMDInteractable(true);
                     StateChange(BattleState.Idle, null);
@@ -96,7 +98,7 @@ public class PlayerStateController : MonoBehaviour
                 break;
             case BattleState.Break:
                 // 設定したブレイク時間が過ぎればIdleに戻る
-                if (_stateTime > p_Health.P_Data.Status.BreakTime)
+                if (_stateTime > p_health.P_Data.Status.BreakTime)
                 {
                     cmd_break.DurationEvent();
                 }

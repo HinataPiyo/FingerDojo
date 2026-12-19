@@ -35,7 +35,7 @@ public class CommandTimingQTE : MonoBehaviour, IPointerDownHandler
         // ボタンが押せない状態なら何もしない
         if (button.interactable == false) return;
 
-        CombatCalculator.instance.PlayerToEnemyAttack(timingBarCtrl.CheckTiming());
+        CombatCalculator.Instance.PlayerToEnemyAttack(timingBarCtrl.CheckTiming());
         timingBarCtrl.TimingJudgeText();          // タイミングを判定したときにテキストを表示させる
         // タイミングアクション決定時、コルーチン開始
         timingBarCtrl.CorDecideTimingQTE(() => EndTimingQTE());
