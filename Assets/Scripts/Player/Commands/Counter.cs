@@ -6,16 +6,16 @@ namespace Command
     /// <summary>
     /// カウンターコマンドを管理するクラス
     /// </summary>
-    public class Counter : MonoBehaviour, ICommand
+    public class Counter : MonoBehaviour, IPlayerModule, ICommand
     {
         [SerializeField] Button button;
         static readonly BattleState buttonState = BattleState.Counter;
-        PlayerStateController p_StateCtrl;
+        public PlayerStateController p_module { get; private set; }
 
-        void Awake()
+        public void Initialize(PlayerStateController p)
         {
-            p_StateCtrl = GetComponent<PlayerStateController>();
-            button.onClick.AddListener(() => p_StateCtrl.StateChange(buttonState, this));
+            p_module = p;
+            button.onClick.AddListener(() => p_module.StateChange(buttonState, this));
         }
 
         public void Execute()
@@ -24,7 +24,7 @@ namespace Command
             GameManager.Instance.EnemyHealth.DecisionController.RegisterPlayerCommand(3, false);
             GameUIManager.Instance.SetCMDInteractable(false);
             AudioManager.Instance.PlaySE("counter_befor");
-            p_StateCtrl.P_Animator.SetTrigger("Counter");
+            p_module.P_Animator.SetTrigger("Counter");
         }
     }
 }

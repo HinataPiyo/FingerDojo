@@ -6,24 +6,22 @@ namespace Command
     /// <summary>
     /// 
     /// </summary>
-    public class Break : MonoBehaviour, ICommand
+    public class Break : MonoBehaviour, IPlayerModule, ICommand
     {
         [SerializeField] TextMeshProUGUI breakCount_Text;
-        PlayerStateController p_StateCtrl;
-        PlayerDataSO data;
+        public PlayerStateController p_module { get; private set; }
         int nowBreakCount;
 
-        void Awake()
+        public void Initialize(PlayerStateController p)
         {
-            p_StateCtrl = GetComponent<PlayerStateController>();
-            data = GetComponent<PlayerHealth>().P_Data;
+            p_module = p;
             ResetBreakCountUI();
         }
 
         public void Execute()
         {
             GameUIManager.Instance.SetCMDInteractable(false);       // UIを触れなくする
-            p_StateCtrl.P_Animator.SetBool("Break", true);
+            p_module.P_Animator.SetBool("Break", true);
         }
 
         /// <summary>
@@ -32,8 +30,8 @@ namespace Command
         public void DurationEvent()
         {
             ResetBreakCountUI();     // テキストを初期化
-            p_StateCtrl.P_Animator.SetBool("Break", false);
-            p_StateCtrl.StateChange(BattleState.Idle, null);
+            p_module.P_Animator.SetBool("Break", false);
+            p_module.StateChange(BattleState.Idle, null);
         }
 
         /// <summary>
@@ -43,14 +41,14 @@ namespace Command
         {
             if (GameManager.Instance.EnemyHealth.E_State == BattleState.Counter)    // 敵がカウンター状態
             {
-                if (p_StateCtrl.State == BattleState.Break) return;
+                if (p_module.State == BattleState.Break) return;
 
                 nowBreakCount++;
-                breakCount_Text.text = (data.Status.MaxBreakCount - nowBreakCount).ToString();
+                breakCount_Text.text = (p_module.p_data.Status.MaxBreakCount - nowBreakCount).ToString();
 
-                if (data.Status.MaxBreakCount == nowBreakCount)
+                if (p_module.p_data.Status.MaxBreakCount == nowBreakCount)
                 {
-                    p_StateCtrl.StateChange(BattleState.Break, this);
+                    p_module.StateChange(BattleState.Break, this);
                     nowBreakCount = 0;
                     breakCount_Text.text = "0";
                 }
@@ -62,7 +60,7 @@ namespace Command
         /// </summary>
         public void ResetBreakCountUI()
         {
-            breakCount_Text.text = data.Status.MaxBreakCount.ToString();
+            breakCount_Text.text = p_module.p_data.Status.MaxBreakCount.ToString();
         }
     }
 }

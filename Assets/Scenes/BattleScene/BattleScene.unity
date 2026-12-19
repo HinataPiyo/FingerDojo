@@ -176,7 +176,6 @@ MonoBehaviour:
   taleDamageUI: {fileID: 5282685873826585990, guid: 83f79e2e855f04b47bbb4e5590157656, type: 3}
   effect_Hit: {fileID: 5424460303727441523, guid: 10359ec5f06a67a4a83278b36024dfcf, type: 3}
   handPos: {fileID: 1316494050}
-  counterPos: {fileID: 1507879638}
   playerState: {fileID: 130995171}
   playerData: {fileID: 11400000, guid: 13e56f07885d9da42ba71849517852af, type: 2}
   healthSlider: {fileID: 1587052829}
@@ -228,6 +227,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   effect_Counter_Success: {fileID: 6058184271372599556, guid: 0a28b617900353e428ad6d7557822f4a, type: 3}
+  counteEffectPos: {fileID: 1507879638}
 --- !u!114 &130995173
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2181,6 +2181,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3040ec8ab60b68941a9fb6b638088d79, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  dontDestroy: 0
   source_SE: {fileID: 744417045}
   source_BGM: {fileID: 744417046}
   audioList: {fileID: 11400000, guid: 976b244d57b95614584580525657d387, type: 2}
@@ -3421,6 +3422,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e1ae43cdb5024ed48ae607c1a0ca3756, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  dontDestroy: 0
   worldCanvas: {fileID: 1169830270}
   cmd_Buttons:
   - {fileID: 1094398218}
@@ -3770,6 +3772,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eba639ba1fe1e8b4086eb75fbc59fe88, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  dontDestroy: 0
   playerHand: {fileID: 130995169}
   enemyHealth: {fileID: 254627910}
 --- !u!1 &1366319633

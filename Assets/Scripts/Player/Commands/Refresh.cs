@@ -8,7 +8,7 @@ namespace Command
     /// 休息コマンドの実行クラス
     /// ButtonUIにアタッチ
     /// </summary>
-    public class Refresh : MonoBehaviour, ICommand
+    public class Refresh : MonoBehaviour, IPlayerModule, ICommand
     {
         static readonly BattleState buttonState = BattleState.Refresh;
         [SerializeField] Button button;
@@ -18,24 +18,16 @@ namespace Command
 
         [Header("Hand Position")]
         [SerializeField] Transform refreshPos;
-        PlayerStateController p_StateCtrl;
-        PlayerHealth p_Health;
+
+        public PlayerStateController p_module { get; private set; }
         GameObject refresh_Particle;
         Coroutine cor_Refresh;
-        PlayerDataSO data;
-
         public bool isRefresh { get; private set; }
 
-        void Awake()
+        public void Initialize(PlayerStateController p)
         {
-            p_StateCtrl = GetComponent<PlayerStateController>();
-            button.onClick.AddListener(() => p_StateCtrl.StateChange(buttonState, this));
-        }
-
-        void Start()
-        {
-            p_Health = GetComponent<PlayerHealth>();
-            data = p_Health.P_Data;
+            p_module = p;
+            button.onClick.AddListener(() => p_module.StateChange(buttonState, this));
         }
 
         /// <summary>
@@ -51,7 +43,7 @@ namespace Command
                 cor_Refresh = null;
             }
 
-            p_StateCtrl.P_Animator.SetBool("Refresh", true);
+            p_module.P_Animator.SetBool("Refresh", true);
             cor_Refresh = StartCoroutine(RefreshFlow());
             GameUIManager.Instance.SetCMDInteractable(false);       // ボタンを押せなくする
             refresh_Particle = Instantiate(effect_Refresh, refreshPos.position, Quaternion.identity);
@@ -63,13 +55,13 @@ namespace Command
         IEnumerator RefreshFlow()
         {
             isRefresh = true;
-            float healPerSecond = data.Status.RefreshAmount / data.Status.RefreshTime;
+            float healPerSecond = p_module.p_data.Status.RefreshAmount / p_module.p_data.Status.RefreshTime;
             float timer = 0f;
 
-            while (timer < data.Status.RefreshTime)
+            while (timer < p_module.p_data.Status.RefreshTime)
             {
                 // 1秒あたりの回復量に基づいて体力を加算します。
-                p_Health.Healing(healPerSecond);
+                p_module.Heal(healPerSecond);
                 timer += Time.deltaTime;
                 yield return null;
             }
@@ -96,8 +88,8 @@ namespace Command
         void RefreshEnd()
         {
             Destroy(refresh_Particle);
-            p_StateCtrl.P_Animator.SetBool("Refresh", false);
-            p_StateCtrl.StateChange(BattleState.Idle, null);
+            p_module.P_Animator.SetBool("Refresh", false);
+            p_module.StateChange(BattleState.Idle, null);
         }
     }
 }

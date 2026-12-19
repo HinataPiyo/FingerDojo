@@ -14,7 +14,6 @@ public class PlayerHealth : MonoBehaviour, IDamageble
 
     [Header("Hand Position")]
     [SerializeField] Transform handPos;
-    [SerializeField] Transform counterPos;
     
 
     [Header("State Control")]
@@ -32,7 +31,6 @@ public class PlayerHealth : MonoBehaviour, IDamageble
 
 
     public PlayerDataSO P_Data => playerData;
-    public Transform CounterPos => counterPos;
     public BattleState P_State => playerState.State;
 
     float health;

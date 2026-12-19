@@ -12,6 +12,9 @@ public class PlayerStateController : MonoBehaviour
     
     public Animator P_Animator => handAnim;
     public BattleState State { get; private set; } = BattleState.Idle;
+    public PlayerDataSO p_data => p_Health.P_Data;
+
+    public void Heal(float amount) => p_Health.Healing(amount);
 
     void Awake()
     {
@@ -26,7 +29,8 @@ public class PlayerStateController : MonoBehaviour
     /// </summary>
     void Initialize()
     {
-        
+        IPlayerModule[] modules = GetComponents<IPlayerModule>();
+        foreach(var m in modules) m.Initialize(this);
     }
 
     void LateUpdate()
