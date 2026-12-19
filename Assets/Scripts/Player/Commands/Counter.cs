@@ -10,12 +10,12 @@ namespace Command
     {
         [SerializeField] Button button;
         static readonly BattleState buttonState = BattleState.Counter;
-        public PlayerStateController p_module { get; private set; }
+        public PlayerStateController p_ctrl { get; private set; }
 
         public void Initialize(PlayerStateController p)
         {
-            p_module = p;
-            button.onClick.AddListener(() => p_module.StateChange(buttonState, this));
+            p_ctrl = p;
+            button.onClick.AddListener(() => p_ctrl.StateChange(buttonState, this));
         }
 
         public void Execute()
@@ -24,7 +24,7 @@ namespace Command
             GameManager.Instance.EnemyHealth.DecisionController.RegisterPlayerCommand(3, false);
             GameUIManager.Instance.SetCMDInteractable(false);
             AudioManager.Instance.PlaySE("counter_befor");
-            p_module.P_Animator.SetTrigger("Counter");
+            p_ctrl.P_Animator.SetTrigger("Counter");
         }
     }
 }

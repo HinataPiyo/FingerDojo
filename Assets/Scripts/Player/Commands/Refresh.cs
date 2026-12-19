@@ -19,15 +19,15 @@ namespace Command
         [Header("Hand Position")]
         [SerializeField] Transform refreshPos;
 
-        public PlayerStateController p_module { get; private set; }
+        public PlayerStateController p_ctrl { get; private set; }
         GameObject refresh_Particle;
         Coroutine cor_Refresh;
         public bool isRefresh { get; private set; }
 
         public void Initialize(PlayerStateController p)
         {
-            p_module = p;
-            button.onClick.AddListener(() => p_module.StateChange(buttonState, this));
+            p_ctrl = p;
+            button.onClick.AddListener(() => p_ctrl.StateChange(buttonState, this));
         }
 
         /// <summary>
@@ -43,7 +43,7 @@ namespace Command
                 cor_Refresh = null;
             }
 
-            p_module.P_Animator.SetBool("Refresh", true);
+            p_ctrl.P_Animator.SetBool("Refresh", true);
             cor_Refresh = StartCoroutine(RefreshFlow());
             GameUIManager.Instance.SetCMDInteractable(false);       // ボタンを押せなくする
             refresh_Particle = Instantiate(effect_Refresh, refreshPos.position, Quaternion.identity);
@@ -55,13 +55,13 @@ namespace Command
         IEnumerator RefreshFlow()
         {
             isRefresh = true;
-            float healPerSecond = p_module.p_data.Status.RefreshAmount / p_module.p_data.Status.RefreshTime;
+            float healPerSecond = p_ctrl.p_data.Status.RefreshAmount / p_ctrl.p_data.Status.RefreshTime;
             float timer = 0f;
 
-            while (timer < p_module.p_data.Status.RefreshTime)
+            while (timer < p_ctrl.p_data.Status.RefreshTime)
             {
                 // 1秒あたりの回復量に基づいて体力を加算します。
-                p_module.Heal(healPerSecond);
+                p_ctrl.Heal(healPerSecond);
                 timer += Time.deltaTime;
                 yield return null;
             }
@@ -88,8 +88,8 @@ namespace Command
         void RefreshEnd()
         {
             Destroy(refresh_Particle);
-            p_module.P_Animator.SetBool("Refresh", false);
-            p_module.StateChange(BattleState.Idle, null);
+            p_ctrl.P_Animator.SetBool("Refresh", false);
+            p_ctrl.StateChange(BattleState.Idle, null);
         }
     }
 }

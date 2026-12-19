@@ -12,17 +12,17 @@ namespace Command
 
         [Header("カウンターのエフェクト位置")]
         [SerializeField] Transform counteEffectPos;
-        public PlayerStateController p_module { get; private set; }
+        public PlayerStateController p_ctrl { get; private set; }
 
         public void Initialize(PlayerStateController p)
         {
-            p_module = p;
+            p_ctrl = p;
         }
 
         public void Execute()
         {
             GameUIManager.Instance.ActiveCounterText();
-            p_module.P_Animator.SetTrigger("Counter_Success");
+            p_ctrl.P_Animator.SetTrigger("Counter_Success");
             AudioManager.Instance.PlaySE("counter_success");
             GameManager.Instance.StartMomentTime();     // 一瞬止める
             Instantiate(effect_Counter_Success, counteEffectPos.position, Quaternion.identity);      // エフェクトを生成
@@ -31,10 +31,10 @@ namespace Command
         public bool CheckCounter()
         {
             // カウンター中だった場合
-            if (p_module.State == BattleState.Counter)
+            if (p_ctrl.State == BattleState.Counter)
             {
                 CombatCalculator.instance.PlayerToEnemyCounter();
-                p_module.StateChange(BattleState.Counter_Success, this);
+                p_ctrl.StateChange(BattleState.Counter_Success, this);
                 return true;
             }
 
