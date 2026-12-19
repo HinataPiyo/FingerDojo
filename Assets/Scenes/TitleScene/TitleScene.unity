@@ -367,6 +367,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -379,6 +380,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 286458878}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0, y: 0, z: 0}
@@ -419,6 +421,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 309510123}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -478,20 +481,20 @@ PrefabInstance:
     m_TransformParent: {fileID: 1840709169}
     m_Modifications:
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
-      propertyPath: difficulty.difficultyId
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.tag
       value: "\u666E\u901A"
       objectReference: {fileID: 0}
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.profileSO
-      value:
+      value: 
       objectReference: {fileID: 11400000, guid: 4a444b24e535a15489b17a508eee72e7, type: 2}
+    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
+      propertyPath: difficulty.difficultyId
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 2564482130791553882, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Sprite
-      value:
+      value: 
       objectReference: {fileID: -5961248649729370924, guid: b94630af24226dc41bdaf557e05d760d, type: 3}
     - target: {fileID: 3803438825967907065, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Pivot.x
@@ -616,20 +619,20 @@ PrefabInstance:
     m_TransformParent: {fileID: 1840709169}
     m_Modifications:
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
-      propertyPath: difficulty.difficultyId
-      value: 4
-      objectReference: {fileID: 0}
-    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.tag
       value: "\u8D85\u8D8A\u8005"
       objectReference: {fileID: 0}
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.profileSO
-      value:
+      value: 
       objectReference: {fileID: 11400000, guid: 0c2de54ffb534e5c8c64e27a8dca3409, type: 2}
+    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
+      propertyPath: difficulty.difficultyId
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 2564482130791553882, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Sprite
-      value:
+      value: 
       objectReference: {fileID: -8164047677808627683, guid: b94630af24226dc41bdaf557e05d760d, type: 3}
     - target: {fileID: 3803438825967907065, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Pivot.x
@@ -754,17 +757,17 @@ PrefabInstance:
     m_TransformParent: {fileID: 1840709169}
     m_Modifications:
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
-      propertyPath: difficulty.difficultyId
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.tag
       value: "\u96E3\u3057\u3044"
       objectReference: {fileID: 0}
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.profileSO
-      value:
+      value: 
       objectReference: {fileID: 11400000, guid: f512c43538fa4c8e98abc12ba83bbde3, type: 2}
+    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
+      propertyPath: difficulty.difficultyId
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 2564482130791553882, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Sprite
       value: 
@@ -909,6 +912,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1012240700}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -1023,6 +1027,7 @@ GameObject:
   m_IsActive: 1
 --- !u!212 &1137319711
 SpriteRenderer:
+  serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -1041,6 +1046,8 @@ SpriteRenderer:
   m_RayTracingAccelStructBuildFlagsOverride: 0
   m_RayTracingAccelStructBuildFlags: 1
   m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
@@ -1062,9 +1069,11 @@ SpriteRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 5d07bbb0c1c7a354680a1c308bf86946, type: 3}
   m_Color: {r: 0.8742138, g: 0.8742138, b: 0.8742138, a: 1}
   m_FlipX: 0
@@ -1074,8 +1083,8 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+  m_BlendShapeWeights: []
 --- !u!4 &1137319712
 Transform:
   m_ObjectHideFlags: 0
@@ -1232,7 +1241,7 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: ce27a8a8510c86044a30a8881b579f29, type: 3}
+  m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: ce27a8a8510c86044a30a8881b579f29, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 1
@@ -1361,6 +1370,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1151965014}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -1489,10 +1499,6 @@ PrefabInstance:
     m_TransformParent: {fileID: 1840709169}
     m_Modifications:
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
-      propertyPath: difficulty.difficultyId
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.tag
       value: "\u9054\u4EBA"
       objectReference: {fileID: 0}
@@ -1500,6 +1506,10 @@ PrefabInstance:
       propertyPath: difficulty.profileSO
       value: 
       objectReference: {fileID: 11400000, guid: 4343c0e297864834b09872d1a95f6515, type: 2}
+    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
+      propertyPath: difficulty.difficultyId
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 2564482130791553882, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Sprite
       value: 
@@ -1664,7 +1674,7 @@ Canvas:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1428789605}
-  m_Enabled: 0
+  m_Enabled: 1
   serializedVersion: 3
   m_RenderMode: 0
   m_Camera: {fileID: 0}
@@ -1675,6 +1685,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -1687,6 +1698,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1428789605}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0, y: 0, z: 0}
@@ -1726,6 +1738,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1446676528}
+  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -1759,7 +1772,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "\u96E3\u6613\u5EA6"
-  m_isRightToLeft: 0
+  m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 863c158b589ac2342ac2f8e1741f0704, type: 2}
   m_sharedMaterial: {fileID: -7143472630475256478, guid: 863c158b589ac2342ac2f8e1741f0704, type: 2}
   m_fontSharedMaterials: []
@@ -1796,6 +1809,7 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
@@ -1807,11 +1821,12 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
+  m_EnableAdvancedText: 0
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -1862,6 +1877,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1449792623}
+  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -1895,7 +1911,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "\u30B9\u30AD\u30EB\u30AB\u30B9\u30BF\u30E0"
-  m_isRightToLeft: 0
+  m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 863c158b589ac2342ac2f8e1741f0704, type: 2}
   m_sharedMaterial: {fileID: -7143472630475256478, guid: 863c158b589ac2342ac2f8e1741f0704, type: 2}
   m_fontSharedMaterials: []
@@ -1932,6 +1948,7 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
@@ -1943,11 +1960,12 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
+  m_EnableAdvancedText: 0
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -2027,6 +2045,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1840709168}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -2071,6 +2090,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1844915223}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -2187,17 +2207,17 @@ PrefabInstance:
     m_TransformParent: {fileID: 1840709169}
     m_Modifications:
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
-      propertyPath: difficulty.difficultyId
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.tag
       value: "\u6613\u3057\u3044"
       objectReference: {fileID: 0}
     - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: difficulty.profileSO
-      value:
+      value: 
       objectReference: {fileID: 11400000, guid: 656d3c1327e04a048f87331281e0cd15, type: 2}
+    - target: {fileID: 213858812429839483, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
+      propertyPath: difficulty.difficultyId
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3803438825967907065, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -2383,6 +2403,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2097764422}
+  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -2416,7 +2437,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "\u623B\u308B"
-  m_isRightToLeft: 0
+  m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 863c158b589ac2342ac2f8e1741f0704, type: 2}
   m_sharedMaterial: {fileID: -7143472630475256478, guid: 863c158b589ac2342ac2f8e1741f0704, type: 2}
   m_fontSharedMaterials: []
@@ -2453,6 +2474,7 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
@@ -2464,11 +2486,12 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
+  m_EnableAdvancedText: 0
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
