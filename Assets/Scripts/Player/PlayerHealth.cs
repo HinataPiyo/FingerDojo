@@ -52,7 +52,7 @@ public class PlayerHealth : MonoBehaviour, IDamageble
     /// </summary>
     public void TakeDamage(float damage)
     {
-        if (GameManager.instance.isGameEnd) return;
+        if (GameManager.Instance.isGameEnd) return;
 
         cmd_break.CheckBreak();     // Breakできるか判定
         bool isCounter = cmd_CounterSuccess.CheckCounter();         // カウンター状態を更新する
@@ -96,7 +96,7 @@ public class PlayerHealth : MonoBehaviour, IDamageble
     /// </summary>
     public void Die()
     {
-        GameManager.instance.GameOver();
+        GameManager.Instance.GameOver();
     }
 
     /// <summary>
@@ -104,7 +104,7 @@ public class PlayerHealth : MonoBehaviour, IDamageble
     /// </summary>
     public void Healing(float healPerSecond)
     {
-        if (GameManager.instance.isGameEnd) return;
+        if (GameManager.Instance.isGameEnd) return;
 
         health += healPerSecond * Time.deltaTime;
         health = Mathf.Clamp(health, 0, P_Data.Status.Health);

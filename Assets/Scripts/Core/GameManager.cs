@@ -1,9 +1,9 @@
 using System.Collections;
 using UnityEngine;
 
-public class GameManager : MonoBehaviour
+public enum GameState { None = -1, Playing, Pause, GameClear, GameOver }
+public partial class GameManager : SceneSingleton<GameManager>
 {
-    public static GameManager instance { get; private set; }
 
     [SerializeField] PlayerHealth playerHand;
     [SerializeField] EnemyHealth enemyHealth;
@@ -12,22 +12,10 @@ public class GameManager : MonoBehaviour
 
     public PlayerHealth PlayerHealth => playerHand;
     public EnemyHealth EnemyHealth => enemyHealth;
-
     public bool isGameEnd { get; private set;}
 
-
-    void Awake()
+    protected override void OnSingletonAwake()
     {
-        if (instance == null)
-        {
-            instance = this;
-        }
-        else
-        {
-            Destroy(gameObject);
-            return;
-        }
-
         // 敵データの初期化処理
         enemyHealth.Initialize(TitleUIManager.instance?.SelectEnemyData);
     }

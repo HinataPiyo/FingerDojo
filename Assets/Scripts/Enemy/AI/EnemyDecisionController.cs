@@ -74,7 +74,7 @@ public class EnemyDecisionController : MonoBehaviour
             yield return isRefresh;
             yield return isIdle;
 
-            if (GameManager.instance.isGameEnd) yield break;
+            if (GameManager.Instance.isGameEnd) yield break;
 
             DecideState();
         }
@@ -180,9 +180,9 @@ public class EnemyDecisionController : MonoBehaviour
 
     bool DurationSpeedUp()
     {
-        return GameManager.instance.PlayerHealth.P_State == BattleState.Attack
-            || GameManager.instance.PlayerHealth.P_State == BattleState.Goad
-            || GameManager.instance.PlayerHealth.P_State == BattleState.Break;
+        return GameManager.Instance.PlayerHealth.P_State == BattleState.Attack
+            || GameManager.Instance.PlayerHealth.P_State == BattleState.Goad
+            || GameManager.Instance.PlayerHealth.P_State == BattleState.Break;
     }
 
     bool ShouldUseComboAttack()

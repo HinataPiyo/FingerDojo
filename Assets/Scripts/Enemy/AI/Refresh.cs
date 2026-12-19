@@ -55,7 +55,7 @@ namespace EnemyAction
 
             while (timer < e_Health.E_Profile.Status.RefreshTime
                 && remainingHealAmount > 0f
-                && !GameManager.instance.isGameEnd)
+                && !GameManager.Instance.isGameEnd)
             {
                 // フレーム時間と残り予算の両方で上限をかけ、時間経過に応じて回復させる。
                 float elapsed = Mathf.Min(Time.deltaTime, e_Health.E_Profile.Status.RefreshTime - timer);
@@ -67,7 +67,7 @@ namespace EnemyAction
                 yield return null;
             }
 
-            bool completed = !GameManager.instance.isGameEnd;
+            bool completed = !GameManager.Instance.isGameEnd;
             RefreshEnd(completed);
             cor_Refresh = null;
         }

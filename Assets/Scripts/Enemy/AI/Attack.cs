@@ -40,7 +40,7 @@ namespace EnemyAction
         public void DecideDamageAmount()
         {
             // 攻撃予約がない場合、または解決済みの場合はAnimationEventを無視する。
-            if (!damagePending || stageDamageResolved || actionResolved || GameManager.instance.isGameEnd) return;
+            if (!damagePending || stageDamageResolved || actionResolved || GameManager.Instance.isGameEnd) return;
 
             damagePending = false;
             stageDamageResolved = true;
@@ -156,7 +156,7 @@ namespace EnemyAction
 
         bool ShouldStopAttackFlow()
         {
-            if (!GameManager.instance.isGameEnd && e_StateCtrl.State == BattleState.Attack) return false;
+            if (!GameManager.Instance.isGameEnd && e_StateCtrl.State == BattleState.Attack) return false;
 
             // 被弾などでAttack状態を離れたら、未解決の後続攻撃を中止する。
             isTelegraphActive = false;

@@ -21,7 +21,7 @@ namespace EnemyAction
             SoundManager.instance.PlaySE("counter_success");
             Instantiate(effect_Counter_Success, counterPos.position, Quaternion.identity);      // エフェクトを生成
 
-            GameManager.instance.StartMomentTime();     // 一瞬止める
+            GameManager.Instance.StartMomentTime();     // 一瞬止める
         }
 
         public bool CheckCounter()

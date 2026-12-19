@@ -85,7 +85,7 @@ namespace EnemyAction
                 yield return null;
 
                 // 待機中にプレイヤーが攻撃をやめたら、Counterへ移らず敵をIdleへ戻す。
-                if (GameManager.instance.PlayerHealth.P_State != BattleState.Attack)
+                if (GameManager.Instance.PlayerHealth.P_State != BattleState.Attack)
                 {
                     e_StateCtrl.StateChange(BattleState.Idle, null);
                     yield break;

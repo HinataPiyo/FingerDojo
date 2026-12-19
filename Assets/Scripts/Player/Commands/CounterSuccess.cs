@@ -23,7 +23,7 @@ namespace Command
             GameUIManager.instance.ActiveCounterText();
             p_StateCtrl.P_Animator.SetTrigger("Counter_Success");
             SoundManager.instance.PlaySE("counter_success");
-            GameManager.instance.StartMomentTime();     // 一瞬止める
+            GameManager.Instance.StartMomentTime();     // 一瞬止める
             Instantiate(effect_Counter_Success, p_Health.CounterPos.position, Quaternion.identity);      // エフェクトを生成
         }
 

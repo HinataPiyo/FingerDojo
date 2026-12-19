@@ -71,7 +71,7 @@ public class EnemyHealth : MonoBehaviour, IDamageble
     /// </summary>
     public void TakeDamage(float damage)
     {
-        if (GameManager.instance.isGameEnd) return;
+        if (GameManager.Instance.isGameEnd) return;
 
         cmd_Break.CheckBreak();             // ブレイク状態を更新する
         bool isCounter = cmd_CounterSuccess.CheckCounter();         // カウンター状態を更新する
@@ -112,7 +112,7 @@ public class EnemyHealth : MonoBehaviour, IDamageble
     /// </summary>
     public void Die()
     {
-        GameManager.instance.GameClear();
+        GameManager.Instance.GameClear();
     }
     
     /// <summary>
@@ -120,7 +120,7 @@ public class EnemyHealth : MonoBehaviour, IDamageble
     /// </summary>
     public float Healing(float amount)
     {
-        if (GameManager.instance.isGameEnd || amount <= 0f) return 0f;
+        if (GameManager.Instance.isGameEnd || amount <= 0f) return 0f;
 
         // 上限適用後の実回復量を返し、呼び出し側の回復予算と実HPの増分を一致させる。
         float previousHealth = health;
