@@ -205,7 +205,7 @@ public class EnemyDecisionController : MonoBehaviour
             lastAttackCommand = -1;
             repeatedAttackCount = 0;
             repeatedCounterReady = false;
-            GameUIManager.instance.SetRepeatedAttackWarning(false);
+            GameUIManager.Instance.SetRepeatedAttackWarning(false);
             return;
         }
 
@@ -223,7 +223,7 @@ public class EnemyDecisionController : MonoBehaviour
         {
             // 3回目の連続入力で予告を一度だけ出す。以降の強制Counter消費で履歴を初期化する。
             repeatedCounterReady = true;
-            GameUIManager.instance.SetRepeatedAttackWarning(true);
+            GameUIManager.Instance.SetRepeatedAttackWarning(true);
         }
     }
 
@@ -235,7 +235,7 @@ public class EnemyDecisionController : MonoBehaviour
         repeatedCounterReady = false;
         repeatedAttackCount = 0;
         lastAttackCommand = -1;
-        GameUIManager.instance.SetRepeatedAttackWarning(false);
+        GameUIManager.Instance.SetRepeatedAttackWarning(false);
         return true;
     }
 

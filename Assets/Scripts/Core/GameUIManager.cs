@@ -5,9 +5,8 @@ using UnityEngine.UI;
 /// <summary>
 /// UI関連全てを管理するクラス
 /// </summary>
-public class GameUIManager : MonoBehaviour
+public class GameUIManager : SceneSingleton<GameUIManager>
 {
-    public static GameUIManager instance { get; private set; }
     [Header("WorldCanvas"), SerializeField] Transform worldCanvas;
 
     [SerializeField] Button[] cmd_Buttons;
@@ -31,16 +30,8 @@ public class GameUIManager : MonoBehaviour
     /// <summary>
     /// 戦闘画面の勝敗表示と通知テキストを初期化する。
     /// </summary>
-    void Awake()
+    protected override void OnSingletonAwake()
     {
-        // シーン内でUI管理者を一つに保ち、破棄された重複オブジェクトからの更新を防ぐ。
-        if (instance == null) instance = this;
-        else
-        {
-            Destroy(gameObject);
-            return;
-        }
-
         win_Lose_Canvas.enabled = false;
         winPanel.SetActive(false);
         losePanel.SetActive(false);

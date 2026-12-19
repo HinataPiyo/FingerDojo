@@ -22,7 +22,7 @@ namespace Command
 
         public void Execute()
         {
-            GameUIManager.instance.SetCMDInteractable(false);       // UIを触れなくする
+            GameUIManager.Instance.SetCMDInteractable(false);       // UIを触れなくする
             p_StateCtrl.P_Animator.SetBool("Break", true);
         }
 

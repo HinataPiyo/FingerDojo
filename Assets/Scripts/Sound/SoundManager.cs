@@ -1,23 +1,11 @@
 using UnityEngine;
 
-public class SoundManager : MonoBehaviour
+public class AudioManager : SceneSingleton<AudioManager>
 {
-    public static SoundManager instance { get; private set; }
-
     [SerializeField] AudioSource source_SE;
     [SerializeField] AudioSource source_BGM;
 
     [SerializeField] AudioListSO audioList;
-
-    void Awake()
-    {
-        if (instance == null) instance = this;
-        else
-        {
-            Destroy(gameObject);
-            return;
-        }
-    }
 
     /// <summary>
     /// 効果音再生

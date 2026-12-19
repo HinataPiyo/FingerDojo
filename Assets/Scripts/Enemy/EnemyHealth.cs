@@ -80,7 +80,7 @@ public class EnemyHealth : MonoBehaviour, IDamageble
         health -= damage;
         healthSlider.HitSetHealthUI(health, enemyProfile.Status.Health);
 
-        GameObject obj = Instantiate(takeDamageUI, handPos.position, Quaternion.identity, GameUIManager.instance.WorldCanvas);
+        GameObject obj = Instantiate(takeDamageUI, handPos.position, Quaternion.identity, GameUIManager.Instance.WorldCanvas);
         obj.GetComponent<TakeDamageUI>().SetDamageUI(damage);
 
         if (health <= 0)
@@ -103,7 +103,7 @@ public class EnemyHealth : MonoBehaviour, IDamageble
         }
 
         Instantiate(effect_Hit, handPos.position, Quaternion.identity);     // Hitエフェクト
-        SoundManager.instance.PlaySE("hit");
+        AudioManager.Instance.PlaySE("hit");
         CameraShake.instance.Shake(0.2f, 1f, 5f);       // カメラシェイク
     }
 

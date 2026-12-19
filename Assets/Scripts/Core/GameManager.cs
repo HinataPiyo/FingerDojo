@@ -53,7 +53,7 @@ public partial class GameManager : SceneSingleton<GameManager>
         if (isGameEnd) return;
 
         isGameEnd = true;
-        GameUIManager.instance?.GameOver();
+        GameUIManager.Instance?.GameOver();
     }
 
     /// <summary>
@@ -64,6 +64,6 @@ public partial class GameManager : SceneSingleton<GameManager>
         if (isGameEnd) return;
 
         isGameEnd = true;
-        GameUIManager.instance?.GameClear();
+        GameUIManager.Instance?.GameClear();
     }
 }

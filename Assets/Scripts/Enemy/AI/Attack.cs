@@ -92,7 +92,7 @@ namespace EnemyAction
                 attackFlow = null;
             }
 
-            GameUIManager.instance.ClearEnemyTelegraph();
+            GameUIManager.Instance.ClearEnemyTelegraph();
             ResolveAction();
             return true;
         }
@@ -119,7 +119,7 @@ namespace EnemyAction
                 isTelegraphActive = true;
                 string band = GetStrengthBand(attackRoll);
                 string stageLabel = stageCount > 1 ? " " + currentStage + "/" + stageCount : string.Empty;
-                GameUIManager.instance.ShowEnemyTelegraph(band + stageLabel);
+                GameUIManager.Instance.ShowEnemyTelegraph(band + stageLabel);
 
                 // 予兆時間は難易度プロフィールで決まり、敵側状態時間と同じ攻撃列で進む。
                 float remaining = e_Health.E_Profile.AttackTelegraphDuration;
@@ -132,7 +132,7 @@ namespace EnemyAction
 
                 isTelegraphActive = false;
                 damagePending = true;
-                GameUIManager.instance.ClearEnemyTelegraph();
+                GameUIManager.Instance.ClearEnemyTelegraph();
                 e_StateCtrl.E_Animator.SetTrigger("Attack");
 
                 // アニメーションイベントが先に来れば即時解決し、来なければ時間切れで補完する。
@@ -161,7 +161,7 @@ namespace EnemyAction
             // 被弾などでAttack状態を離れたら、未解決の後続攻撃を中止する。
             isTelegraphActive = false;
             damagePending = false;
-            GameUIManager.instance.ClearEnemyTelegraph();
+            GameUIManager.Instance.ClearEnemyTelegraph();
             ResolveAction();
             attackFlow = null;
             return true;
@@ -175,7 +175,7 @@ namespace EnemyAction
             actionResolved = true;
             damagePending = false;
             isTelegraphActive = false;
-            GameUIManager.instance.ClearEnemyTelegraph();
+            GameUIManager.Instance.ClearEnemyTelegraph();
         }
 
         static string GetStrengthBand(float multiplier)

@@ -20,9 +20,9 @@ namespace Command
 
         public void Execute()
         {
-            GameUIManager.instance.ActiveCounterText();
+            GameUIManager.Instance.ActiveCounterText();
             p_StateCtrl.P_Animator.SetTrigger("Counter_Success");
-            SoundManager.instance.PlaySE("counter_success");
+            AudioManager.Instance.PlaySE("counter_success");
             GameManager.Instance.StartMomentTime();     // 一瞬止める
             Instantiate(effect_Counter_Success, p_Health.CounterPos.position, Quaternion.identity);      // エフェクトを生成
         }

@@ -53,7 +53,7 @@ namespace Command
 
             p_StateCtrl.P_Animator.SetBool("Refresh", true);
             cor_Refresh = StartCoroutine(RefreshFlow());
-            GameUIManager.instance.SetCMDInteractable(false);       // ボタンを押せなくする
+            GameUIManager.Instance.SetCMDInteractable(false);       // ボタンを押せなくする
             refresh_Particle = Instantiate(effect_Refresh, refreshPos.position, Quaternion.identity);
         }
 

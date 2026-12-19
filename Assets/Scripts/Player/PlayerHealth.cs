@@ -61,7 +61,7 @@ public class PlayerHealth : MonoBehaviour, IDamageble
         health -= damage;
         healthSlider.HitSetHealthUI(health, playerData.Status.Health);
 
-        GameObject obj = Instantiate(taleDamageUI, handPos.position, Quaternion.identity, GameUIManager.instance.WorldCanvas);
+        GameObject obj = Instantiate(taleDamageUI, handPos.position, Quaternion.identity, GameUIManager.Instance.WorldCanvas);
         obj.GetComponent<TakeDamageUI>().SetDamageUI(damage);
 
         if (health <= 0)
@@ -82,12 +82,12 @@ public class PlayerHealth : MonoBehaviour, IDamageble
         {
             // ステートチェンジ
             playerState.StateChange(BattleState.Hit, null);
-            GameUIManager.instance.SetCMDInteractable(false);
+            GameUIManager.Instance.SetCMDInteractable(false);
             playerState.P_Animator.SetTrigger("Hit");
         }
 
         Instantiate(effect_Hit, handPos.position, Quaternion.identity);     // Hitエフェクト
-        SoundManager.instance.PlaySE("hit");
+        AudioManager.Instance.PlaySE("hit");
         CameraShake.instance.Shake(0.2f, 1f, 5f);       // カメラシェイク
     }
 

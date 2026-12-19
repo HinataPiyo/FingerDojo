@@ -63,7 +63,7 @@ public class PlayerStateController : MonoBehaviour
                 if (stateEnter)
                 {
                     // コマンドボタンを押せる状態にする
-                    GameUIManager.instance.SetCMDInteractable(true);
+                    GameUIManager.Instance.SetCMDInteractable(true);
                 }
                 break;
             case BattleState.Attack:
@@ -84,7 +84,7 @@ public class PlayerStateController : MonoBehaviour
             case BattleState.Hit:
                 if (_stateTime > p_Health.P_Data.Status.HitDuration)
                 {
-                    GameUIManager.instance.SetCMDInteractable(true);
+                    GameUIManager.Instance.SetCMDInteractable(true);
                     StateChange(BattleState.Idle, null);
                 }
                 break;
@@ -100,7 +100,7 @@ public class PlayerStateController : MonoBehaviour
             case BattleState.Skill:
                 if (stateEnter)
                 {
-                    GameUIManager.instance.SetCMDInteractable(false);
+                    GameUIManager.Instance.SetCMDInteractable(false);
                 }
                 break;
             case BattleState.Goad:

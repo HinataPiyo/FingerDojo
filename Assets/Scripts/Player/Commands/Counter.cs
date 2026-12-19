@@ -22,8 +22,8 @@ namespace Command
         {
             // Counterは攻撃連打ではないため、敵の連続攻撃読み状態を解除する。
             GameManager.Instance.EnemyHealth.DecisionController.RegisterPlayerCommand(3, false);
-            GameUIManager.instance.SetCMDInteractable(false);
-            SoundManager.instance.PlaySE("counter_befor");
+            GameUIManager.Instance.SetCMDInteractable(false);
+            AudioManager.Instance.PlaySE("counter_befor");
             p_StateCtrl.P_Animator.SetTrigger("Counter");
         }
     }

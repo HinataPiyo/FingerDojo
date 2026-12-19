@@ -17,8 +17,8 @@ namespace EnemyAction
         {
             Debug.Log("確認");
             e_StateCtrl.E_Animator.SetTrigger("Counter_Success");
-            GameUIManager.instance.ActiveCounterText();     // カウンターテキストをアクティブ化
-            SoundManager.instance.PlaySE("counter_success");
+            GameUIManager.Instance.ActiveCounterText();     // カウンターテキストをアクティブ化
+            AudioManager.Instance.PlaySE("counter_success");
             Instantiate(effect_Counter_Success, counterPos.position, Quaternion.identity);      // エフェクトを生成
 
             GameManager.Instance.StartMomentTime();     // 一瞬止める
