@@ -25,7 +25,7 @@ namespace Command
 
         public void Execute()
         {
-            GameManager.Instance.EnemyHealth.E_Counter.CheckCounterAction();      // 敵がカウンターをするか判定
+            // GameManager.Instance.EnemyHealth.E_Counter.CheckCounterAction();      // 敵がカウンターをするか判定
             // 難易度ギミック用に、今回の入力が連続攻撃履歴へ加算されることを通知する。
             // GameManager.Instance.EnemyHealth.DecisionController.RegisterPlayerCommand(0, true);
             AudioManager.Instance.PlaySE("sigekibutton_click");

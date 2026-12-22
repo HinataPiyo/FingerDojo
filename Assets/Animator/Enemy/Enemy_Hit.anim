@@ -7,7 +7,7 @@ AnimationClip:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Enemy_Hit
-  serializedVersion: 7
+  serializedVersion: 8
   m_Legacy: 0
   m_Compressed: 0
   m_UseHighQualityCurve: 1
@@ -20,7 +20,7 @@ AnimationClip:
       m_Curve:
       - serializedVersion: 3
         time: 0
-        value: {x: -1.25, y: 2.7, z: 0}
+        value: {x: 0, y: 0, z: 0}
         inSlope: {x: -7.0521812, y: 7.9418545, z: 0}
         outSlope: {x: -7.0521812, y: 7.9418545, z: 0}
         tangentMode: 0
@@ -29,9 +29,9 @@ AnimationClip:
         outWeight: {x: 0.76763374, y: 0.72673965, z: 0.33333334}
       - serializedVersion: 3
         time: 0.15
-        value: {x: -1.74, y: 3.19, z: 0}
-        inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: 0, y: 0, z: 0}
+        value: {x: -0.27, y: 0.39, z: 0}
+        inSlope: {x: -2.16, y: 3.12, z: 0}
+        outSlope: {x: -2.16, y: 3.12, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -188,6 +188,7 @@ AnimationClip:
       isPPtrCurve: 0
       isIntCurve: 0
       isSerializeReferenceCurve: 0
+      metaData: 0
     - serializedVersion: 2
       path: 83635035
       attribute: 2526845255
@@ -197,6 +198,7 @@ AnimationClip:
       isPPtrCurve: 0
       isIntCurve: 0
       isSerializeReferenceCurve: 0
+      metaData: 0
     - serializedVersion: 2
       path: 83635035
       attribute: 4215373228
@@ -206,6 +208,7 @@ AnimationClip:
       isPPtrCurve: 0
       isIntCurve: 0
       isSerializeReferenceCurve: 0
+      metaData: 0
     - serializedVersion: 2
       path: 83635035
       attribute: 2334886179
@@ -215,6 +218,7 @@ AnimationClip:
       isPPtrCurve: 0
       isIntCurve: 0
       isSerializeReferenceCurve: 0
+      metaData: 0
     - serializedVersion: 2
       path: 83635035
       attribute: 304273561
@@ -224,6 +228,7 @@ AnimationClip:
       isPPtrCurve: 0
       isIntCurve: 0
       isSerializeReferenceCurve: 0
+      metaData: 0
     pptrCurveMapping: []
   m_AnimationClipSettings:
     serializedVersion: 2
@@ -252,7 +257,7 @@ AnimationClip:
       m_Curve:
       - serializedVersion: 3
         time: 0
-        value: -1.25
+        value: 0
         inSlope: -7.0521812
         outSlope: -7.0521812
         tangentMode: 0
@@ -261,9 +266,9 @@ AnimationClip:
         outWeight: 0.76763374
       - serializedVersion: 3
         time: 0.15
-        value: -1.74
-        inSlope: 0
-        outSlope: 0
+        value: -0.27
+        inSlope: -2.16
+        outSlope: -2.16
         tangentMode: 136
         weightedMode: 0
         inWeight: 0.33333334
@@ -291,7 +296,7 @@ AnimationClip:
       m_Curve:
       - serializedVersion: 3
         time: 0
-        value: 2.7
+        value: 0
         inSlope: 7.9418545
         outSlope: 7.9418545
         tangentMode: 0
@@ -300,9 +305,9 @@ AnimationClip:
         outWeight: 0.72673965
       - serializedVersion: 3
         time: 0.15
-        value: 3.19
-        inSlope: 0
-        outSlope: 0
+        value: 0.39
+        inSlope: 3.12
+        outSlope: 3.12
         tangentMode: 136
         weightedMode: 0
         inWeight: 0.33333334

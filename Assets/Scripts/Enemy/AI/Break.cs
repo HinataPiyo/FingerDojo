@@ -33,7 +33,7 @@ namespace EnemyAction
 
         public void CheckBreak()
         {
-            if (GameManager.Instance.PlayerHealth.P_State == BattleState.Counter)
+            // if (GameManager.Instance.PlayerHealth.P_State == BattleState.Counter)
             {
                 if (e_ctrl.State == BattleState.Break) return;
 

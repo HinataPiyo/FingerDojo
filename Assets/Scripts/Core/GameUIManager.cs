@@ -9,7 +9,6 @@ public class GameUIManager : SceneSingleton<GameUIManager>
 {
     [Header("WorldCanvas"), SerializeField] Transform worldCanvas;
 
-    [SerializeField] Button[] cmd_Buttons;
     [SerializeField] GameObject counterText;
 
     [Header("Win or Lose Panel")]
@@ -53,10 +52,10 @@ public class GameUIManager : SceneSingleton<GameUIManager>
     /// </summary>
     public void SetCMDInteractable(bool interactable)
     {
-        foreach (Button b in cmd_Buttons)
-        {
-            b.interactable = interactable;
-        }
+        // foreach (Button b in cmd_Buttons)
+        // {
+        //     b.interactable = interactable;
+        // }
     }
 
     /// <summary>

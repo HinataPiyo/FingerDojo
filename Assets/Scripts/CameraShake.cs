@@ -9,15 +9,18 @@ public class CameraShake : SceneSingleton<CameraShake>
     CinemachineBasicMultiChannelPerlin perlin;
     Coroutine cor_PlayShake;
 
-    void Awake()
+    protected override void OnSingletonAwake()
     {
         perlin = GetComponent<CinemachineBasicMultiChannelPerlin>();
     }
 
+    public void ShakeFingerStrike() => Shake(0.2f, 1f, 1f);
+    public void ShakeCounter() => Shake(1f, 0.5f, 1f);
+
     /// <summary>
     /// カメラ振動
     /// </summary>
-    public void Shake(float time, float amplitudeGain, float frequencyGain)
+    void Shake(float time, float amplitudeGain, float frequencyGain)
     {
         if (cor_PlayShake != null)
         {

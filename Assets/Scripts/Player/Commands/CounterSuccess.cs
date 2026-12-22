@@ -24,7 +24,7 @@ namespace Command
             GameUIManager.Instance.ActiveCounterText();
             p_ctrl.P_Animator.SetTrigger("Counter_Success");
             AudioManager.Instance.PlaySE("counter_success");
-            GameManager.Instance.StartMomentTime();     // 一瞬止める
+            // GameManager.Instance.StartMomentTime();     // 一瞬止める
             Instantiate(effect_Counter_Success, counteEffectPos.position, Quaternion.identity);      // エフェクトを生成
         }
 
