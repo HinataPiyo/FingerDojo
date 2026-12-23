@@ -29,6 +29,7 @@ public class CombatantView : MonoBehaviour
     System.Action<bool> tauntHandler;
     System.Action counterHandler;
     System.Action counterSuccessHandler;
+    System.Action counterFailHandler;
     System.Action<bool> restHandler;
     System.Action<float, float, float> healthHandler;
     System.Action<int> breakCountHandler;
@@ -46,52 +47,73 @@ public class CombatantView : MonoBehaviour
 
         // Finger strike animation
         fingerStrikeHandler = active => anim.SetBool("FingerStrike", active);
-        breakHandler = active => anim.SetBool("Break", active);
-        restHandler = active => { anim.SetBool("Rest", active); effect_Rest.SetActive(active); };
-        counterHandler = () => { anim.SetTrigger("Counter"); anim.ResetTrigger("Counter_Success"); };
-        counterSuccessHandler = () => { Instantiate(effect_Counter, pos_Effect_Counter.position, Quaternion.identity); text_Counter.SetActive(true); anim.SetTrigger("Counter_Success"); };
-        healthHandler = (cur, max, amt) => { onApplyDamageUI?.Invoke(transform.position, amt); healthSlider.HitSetHealthUI(cur, max); anim.SetTrigger("Hit"); };
-        breakCountHandler = count => text_BreakCount.text = count.ToString();
-        tauntHandler = active => anim.SetBool("Taunt", active);
-
         context.FingerStrike.OnFingerStrike += fingerStrikeHandler;
+
+        // Break animation
+        breakHandler = active => anim.SetBool("Break", active);
+        breakCountHandler = count => text_BreakCount.text = count.ToString();
         context.Break.OnBreakOut += breakHandler;
-        context.CommandChanged += OnCommandChanged;
-        
+        text_BreakCount.text = context.Break.BreakCount.ToString();
+        context.Break.OnBreakCountChanged += breakCountHandler;
+
+        // Taunt animation
+        tauntHandler = active => anim.SetBool("Taunt", active);
+        context.Taunt.OnTauntChanged += tauntHandler;
+
         // Counter animation
+        counterHandler = () => {
+            anim.SetTrigger("Counter");
+            anim.ResetTrigger("Counter_Fail");
+        };
+        counterSuccessHandler = () =>
+        {
+            Instantiate(effect_Counter, pos_Effect_Counter.position, Quaternion.identity);
+            text_Counter.SetActive(true);
+            anim.SetTrigger("Counter_Success");
+        };
+        counterFailHandler = () => anim.SetTrigger("Counter_Fail");
+
         context.Counter.OnCounterChanged += counterHandler;
         context.Counter.OnCounterSuccess += counterSuccessHandler;
-        context.Rest.OnRestChanged += restHandler;
-        context.Taunt.OnTauntChanged += tauntHandler;
-        
-        // context.OnTechnique += () => anim.SetTrigger("Technique");
+        context.Counter.OnCounterFail += counterFailHandler;
 
-        // Health UI
+        // Rest animation
+        restHandler = active => {
+            anim.SetBool("Rest", active);
+            effect_Rest.SetActive(active);
+        };
+        context.Rest.OnRestChanged += restHandler;
+
+        // Health UI update
+        healthHandler = (cur, max, amt) =>
+        {
+            onApplyDamageUI?.Invoke(transform.position, amt);
+            healthSlider.HitSetHealthUI(cur, max);
+            anim.SetTrigger("Hit");
+        };
         healthSlider.RefreshSetHealthUI(context.Stats.Health, context.Stats.MaxHealth);
         context.Stats.HealthChanged += healthHandler;
 
-        // Rest effect
-
-        // BreakCount
-        text_BreakCount.text = context.Break.BreakCount.ToString();
-        context.Break.OnBreakCountChanged += breakCountHandler;
+        context.CommandChanged += OnCommandChanged;
     }
 
     void OnCommandChanged(StateType previous, StateType current)
     {
-        if (previous == StateType.FingerStrike && current != StateType.FingerStrike) anim.SetBool("FingerStrike", false);
-        if (current == StateType.FingerStrike) anim.SetBool("FingerStrike", true);
+        if (previous != StateType.FingerStrike && current != StateType.FingerStrike) return;
+        anim.SetBool("FingerStrike", current == StateType.FingerStrike);
     }
 
     public void Unbind()
     {
         if (context == null) return;
-        
+
         context.FingerStrike.OnFingerStrike -= fingerStrikeHandler;
         context.Break.OnBreakOut -= breakHandler;
+        context.Break.OnBreakCountChanged -= breakCountHandler;
         context.CommandChanged -= OnCommandChanged;
         context.Counter.OnCounterChanged -= counterHandler;
         context.Counter.OnCounterSuccess -= counterSuccessHandler;
+        context.Counter.OnCounterFail -= counterFailHandler;
         context.Rest.OnRestChanged -= restHandler;
         context.Stats.HealthChanged -= healthHandler;
         context.Break.OnBreakCountChanged -= breakCountHandler;

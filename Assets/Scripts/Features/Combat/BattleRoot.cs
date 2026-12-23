@@ -16,17 +16,6 @@ public sealed class BattleRoot
     {
         Self = new CombatantContext(CombatantSide.Self, self);
         Opponent = new CombatantContext(CombatantSide.Opponent, opp);
-
-        // !改修予定
-        Opponent.CommandChanged += (prev, next) => {
-            if(prev == StateType.FingerStrike && next == StateType.None)
-            {
-                Opponent.FingerStrike.Notify(false);
-                Opponent.TrySetCommand(StateType.None);
-                Technique.OnFingerStrikeHit(Opponent, Self);
-                Debug.Log("Opponent finger strike ended");
-            }
-        };
     }
 
     public CombatantContext Get(CombatantSide side) => side == CombatantSide.Self ? Self : Opponent;
@@ -77,7 +66,11 @@ public sealed class BattleRoot
     {
         Self.Tick(deltaTime);
         Opponent.Tick(deltaTime);
-        if (Keyboard.current != null && Keyboard.current.spaceKey.isPressed && Opponent.CurrentCommand != StateType.FingerStrike)
+        if (Keyboard.current != null && Keyboard.current.spaceKey.isPressed && Opponent.CurrentCommand != StateType.Counter)
+            TryRequestCommand(CombatantSide.Opponent, StateType.Counter);
+        else if(Keyboard.current != null && Keyboard.current.bKey.isPressed)
             TryRequestCommand(CombatantSide.Opponent, StateType.FingerStrike);
+        else if(Keyboard.current != null && Keyboard.current.vKey.isPressed)
+            TryRequestCommand(CombatantSide.Opponent, StateType.FingerStrike, false);
     }
 }

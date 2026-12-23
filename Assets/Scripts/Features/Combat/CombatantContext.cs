@@ -44,7 +44,7 @@ public sealed class CombatantContext
     {
         switch (command)
         {
-            case StateType.FingerStrike: return CombatantData.ActiveTime.FingerStrike;
+            case StateType.FingerStrike: return 1f;
             case StateType.Counter: return CombatantData.ActiveTime.Counter;
             case StateType.BreakOut: return Data.BreakDuration;
             case StateType.Rest: return Data.RestDuration;
@@ -79,15 +79,16 @@ public sealed class CombatantContext
     {
         if (CurrentCommand != StateType.None && commandDuration > 0f)
         {
+            if(CurrentCommand == StateType.FingerStrike) return;
+
             commandElapsed += dt;
             if (commandElapsed >= commandDuration)
             {
                 if (CurrentCommand == StateType.Rest) Rest.StopRest();
                 else if (CurrentCommand == StateType.BreakOut) Break.ResetBreakCount();
                 else if (CurrentCommand == StateType.Taunt) Taunt.StopTaunt();
+                else if (CurrentCommand == StateType.Counter) Counter.CounterFail();
 
-                if(Side == CombatantSide.Self && CurrentCommand == StateType.FingerStrike) return;
-                
                 TrySetCommand(StateType.None);
                 return;
             }

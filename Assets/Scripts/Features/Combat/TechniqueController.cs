@@ -71,7 +71,7 @@ public sealed class CombatResolver
         {
             // カウンター成功
             attacker.FingerStrike.Notify(false);
-            defender.Counter.Success();
+            defender.Counter.CounterSuccess();
 
             attacker.Stats.ApplyDamage(finalAmount * CombatState.Counter.CounterDamageRatio);
             bool broken = attacker.Break.BreakCountDown();
