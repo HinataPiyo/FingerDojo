@@ -1,6 +1,3 @@
-using System.Collections;
-using UnityEngine;
-
 public enum GameState { None = -1, Playing, Pause, GameClear, GameOver }
 public partial class GameManager : SceneSingleton<GameManager>
 {
@@ -13,9 +10,7 @@ public partial class GameManager : SceneSingleton<GameManager>
     public void GameOver()
     {
         if (isGameEnd) return;
-
         isGameEnd = true;
-        GameUIManager.Instance?.GameOver();
     }
 
     /// <summary>
@@ -24,8 +19,6 @@ public partial class GameManager : SceneSingleton<GameManager>
     public void GameClear()
     {
         if (isGameEnd) return;
-
         isGameEnd = true;
-        GameUIManager.Instance?.GameClear();
     }
 }

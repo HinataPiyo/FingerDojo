@@ -1,14 +1,10 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public enum CombatantSide { Self, Opponent }
+public enum StateType { None = -1, Hit, FingerStrike, Counter,  CounterSuccess, BreakOut, Rest, Taunt, Technique }
 
-public enum CommandType { FingerStrikeStandby, FingerStrikeImpact, Counter, Rest, Taunt, Technique }
-
-/// <summary>
-/// 戦闘を管理するクラス
-/// 
-/// sealedは継承不可を意味する
-/// </summary>
+/// <summary>Owns combat rules and routes commands from any actor/controller.</summary>
 public sealed class BattleRoot
 {
     public CombatantContext Self { get; }
@@ -19,52 +15,64 @@ public sealed class BattleRoot
     {
         Self = new CombatantContext(CombatantSide.Self, self);
         Opponent = new CombatantContext(CombatantSide.Opponent, opp);
-    }
 
-    // プレイヤーUIからも、OpponentAIからも同じメソッドを呼ぶ
-    public bool TryRequestCommand(CombatantSide actor, CommandType command)
-    {
-        // 1. 生存・ブレイク・スタミナ・技条件をチェック[cite: 1]
-        // 2. 通ったらスタミナ消費＆状態遷移し、イベントを発火[cite: 1]
-        if(actor == CombatantSide.Self) SelfSubmitCommand(command);
-        else OpponentSubmitCommand(command);
-
-        return true;
-    }
-
-    void SelfSubmitCommand(CommandType cmd)
-    {
-        switch(cmd)
-        {
-            case CommandType.FingerStrikeStandby:
-                Self.PublishFingerStrikeStandby();
-                break;
-            case CommandType.FingerStrikeImpact:
-                Self.PublishFingerStrikeImpact();
-                Technique.OnFingerStrikeHit(Self, Opponent);
-                break;
-        }
-    }
-
-    void OpponentSubmitCommand(CommandType cmd)
-    {
-        switch(cmd)
-        {
-            case CommandType.FingerStrikeStandby:
-                // Opponent.PublishFingerStrikeStandby();
-                break;
-            case CommandType.FingerStrikeImpact:
-                Opponent.PublishFingerStrikeImpact();
+        // !改修予定
+        Opponent.CommandChanged += (prev, next) => {
+            if(prev == StateType.FingerStrike && next == StateType.None)
+            {
+                Opponent.FingerStrike.Notify(false);
+                Opponent.TrySetCommand(StateType.None);
                 Technique.OnFingerStrikeHit(Opponent, Self);
-                break;
+                Debug.Log("Opponent finger strike ended");
+            }
+        };
+    }
+
+    public CombatantContext Get(CombatantSide side) => side == CombatantSide.Self ? Self : Opponent;
+
+    /// <summary>
+    /// 発動するコマンドを試みる
+    /// </summary>
+    /// <param name="actor">誰が行うか</param>
+    public bool TryRequestCommand(CombatantSide actor, StateType command, bool active = true)
+    {
+        var combatant = Get(actor);
+        if (command == StateType.FingerStrike && !active)
+        {
+            if (combatant.CurrentCommand != StateType.FingerStrike) return false;
+            combatant.FingerStrike.Notify(false);
+            combatant.TrySetCommand(StateType.None);
+            Technique.OnFingerStrikeHit(combatant, Get(actor == CombatantSide.Self ? CombatantSide.Opponent : CombatantSide.Self));
+            return true;
+        }
+
+        if (combatant.CurrentCommand == StateType.Rest || combatant.CurrentCommand == StateType.BreakOut) return false;
+        switch (command)
+        {
+            case StateType.FingerStrike:
+                if (combatant.CurrentCommand == StateType.FingerStrike) return false;
+                combatant.TrySetCommand(command);
+                combatant.FingerStrike.Notify(true);
+                return true;
+            case StateType.Rest:
+                combatant.TrySetCommand(command);
+                combatant.Rest.StartRest();
+                return true;
+            case StateType.Counter:
+                combatant.TrySetCommand(command);
+                combatant.Counter.StartCounter();
+                return true;
+            default: return false;
         }
     }
 
+    public void SubmitQteInput(CombatantSide actor, int inputId) { }
 
-    // QTEのボタン押下もロジックへ中継する
-    public void SubmitQteInput(CombatantSide actor, int inputId)
+    public void Tick(float deltaTime)
     {
+        Self.Tick(deltaTime);
+        Opponent.Tick(deltaTime);
+        if (Keyboard.current != null && Keyboard.current.spaceKey.isPressed && Opponent.CurrentCommand != StateType.FingerStrike)
+            TryRequestCommand(CombatantSide.Opponent, StateType.FingerStrike);
     }
-
-    public void Tick(float deltaTime) { /* 状態・タイマー更新 */ }
 }

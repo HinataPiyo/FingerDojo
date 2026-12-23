@@ -17,9 +17,6 @@ public sealed class BattleSceneBridge : MonoBehaviour
     [SerializeField] CombatantView opponentView = null!;
     [SerializeField] CombatantDataSO opponentData = null!;
 
-    [Header("UI Callback")]
-    [SerializeField] UnityEvent<Vector2, float> onApplyDamageUI;
-
     BattleRoot battleRoot;
 
     void Awake()
@@ -40,17 +37,15 @@ public sealed class BattleSceneBridge : MonoBehaviour
         battleRoot = new BattleRoot(selfData.Data, opponentData.Data);
 
         // SelfのQTE登録
-        battleRoot.Self.OnFingerStrikeStandby += () => qte_FingerStrike.StartQTE();
-        qte_FingerStrike.OnTimingDecided += (grade) => playerCommandInput.OnCommand(CommandType.FingerStrikeImpact);
+        battleRoot.Self.FingerStrike.OnFingerStrike += (active) => { if(active) qte_FingerStrike.StartQTE(); };
+        qte_FingerStrike.OnTimingDecided += (grade) => {
+            battleRoot.TryRequestCommand(CombatantSide.Self, StateType.FingerStrike, false);
+        };
 
         // 双方を同じViewクラスでバインド
         playerCommandInput.Bind(battleRoot);
         selfView.Bind(battleRoot.Self, battleRoot.Technique);
         opponentView.Bind(battleRoot.Opponent, battleRoot.Technique);
-
-        // 双方に共通するイベントを登録
-        battleRoot.Self.Stats.HealthChanged += (cur, max, amt) => onApplyDamageUI?.Invoke(selfView.transform.position, amt);
-        battleRoot.Opponent.Stats.HealthChanged += (cur, max, amt) => onApplyDamageUI?.Invoke(opponentView.transform.position, amt);
     }
 
     void Update()

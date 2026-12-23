@@ -9,4 +9,5 @@ public class WorldCanvasController : MonoBehaviour
         TakeDamageUI ui = Instantiate(damageUI, pos, Quaternion.identity, transform);
         ui.SetDamageUI(amount);
     }
+
 }

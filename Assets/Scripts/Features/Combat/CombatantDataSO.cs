@@ -12,6 +12,15 @@ public class CombatantDataSO : ScriptableObject
 [System.Serializable]
 public sealed class CombatantData
 {
+    // --- ステート変更後（効果継続時間がない状態の場合）の解除時間
+    public static class ActiveTime
+    {
+        public static readonly float FingerStrike = 0.5f;
+        public static readonly float Hit = 0.25f;
+        public static readonly float Counter = 0.5f;
+        public static readonly float CounterSuccess = 0.5f;
+    }
+    
     [Header("基本ステータス")]
     [SerializeField] int health = 100;
     [SerializeField] int stamina = 50;
@@ -22,10 +31,12 @@ public sealed class CombatantData
     public int Power => power;
 
     [Header("1秒間で回復する量%")]
+    [SerializeField] float rest_Duration = 2f;
     [SerializeField] float restRate_Health = 1f;
     [SerializeField] float restRate_Stamina = 3f;
     public float RestRateHealth => restRate_Health;
     public float RestRateStamina => restRate_Stamina;
+    public float RestDuration => rest_Duration;
 
     [Header("Taunt 初期値")]
     [SerializeField, Tooltip("Taunt耐性")] int taunt_Resistance = 100;
@@ -37,5 +48,7 @@ public sealed class CombatantData
 
     [Header("Break 初期値")]
     [SerializeField] int breakCount = 2;
+    [SerializeField] float breakDuration = 3f;
     public int BreakCount => breakCount;
+    public float BreakDuration => breakDuration;
 }

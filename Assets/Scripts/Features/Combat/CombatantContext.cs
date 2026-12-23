@@ -1,6 +1,7 @@
 using UnityEngine;
 using CombatState;
 using System;
+using NUnit.Framework.Constraints;
 
 /// <summary>
 /// 試合ごとに 2つ（Self / Opponent）生成される
@@ -16,16 +17,41 @@ public sealed class CombatantContext
     // --- Controllers ---
     public FingerStrike FingerStrike { get; }
     public CombatantStats Stats { get; }
-    // public BreakController Break { get; } = new();
-    
-    // --- Commands ---
-    public event Action OnFingerStrikeStandby;
-    public event Action OnFingerStrikeImpact;
+    public Rest Rest { get; }
+    public Counter Counter { get; }
+    public Break Break { get; }
 
-    public event Action OnCounter;
-    public event Action OnRest;
-    public event Action OnTaunt;
-    public event Action OnTechnique;
+    // --- Commands --- 
+
+    public StateType CurrentCommand { get; private set; } = StateType.None;
+    public event Action<StateType, StateType> CommandChanged;
+    float commandElapsed;
+    float commandDuration;
+
+    public bool TrySetCommand(StateType cmd)
+    {
+        if (CurrentCommand == cmd) return false;
+        var previous = CurrentCommand;
+        CurrentCommand = cmd;
+        commandElapsed = 0f;
+        commandDuration = GetDuration(cmd);
+        CommandChanged?.Invoke(previous, cmd);
+        return true;
+    }
+
+    float GetDuration(StateType command)
+    {
+        switch (command)
+        {
+            case StateType.FingerStrike: return CombatantData.ActiveTime.FingerStrike;
+            case StateType.Counter: return CombatantData.ActiveTime.Counter;
+            case StateType.BreakOut: return Data.BreakDuration;
+            case StateType.Rest: return Data.RestDuration;
+            case StateType.Taunt: return Data.TauntDuration;
+            case StateType.Hit: return CombatantData.ActiveTime.Hit;
+            default: return 0f;
+        }
+    }
 
     public CombatantContext(CombatantSide side, CombatantData data)
     {
@@ -34,40 +60,59 @@ public sealed class CombatantContext
 
         FingerStrike = new FingerStrike(Data.Power);
         Stats = new CombatantStats(Data.Health);
+        Rest = new Rest(Data.RestDuration);
+        Counter = new Counter();
+        Break = new Break(Data.BreakCount);
+        Break.OnBreakOut += PublishBreakOut;
     }
 
-    public void PublishFingerStrikeStandby()
+    void PublishBreakOut(bool active)
     {
-        OnFingerStrikeStandby?.Invoke();
+        if (active) TrySetCommand(StateType.BreakOut);
+        else TrySetCommand(StateType.None);
     }
 
-    public void PublishFingerStrikeImpact()
+    public void Tick(float dt)
     {
-        OnFingerStrikeImpact?.Invoke();
-    }
-    
-}
+        if (CurrentCommand != StateType.None && commandDuration > 0f)
+        {
+            commandElapsed += dt;
+            if (commandElapsed >= commandDuration)
+            {
+                if (CurrentCommand == StateType.Rest) Rest.StopRest();
+                else if (CurrentCommand == StateType.BreakOut) Break.ResetBreakCount();
 
-/// <summary>
-/// キャラの体力管理を行う
-/// </summary>
-public sealed class CombatantStats
-{
-    public float MaxHealth { get; }
-    public float Health { get; private set; }
+                if(Side == CombatantSide.Self && CurrentCommand == StateType.FingerStrike) return;
+                
+                TrySetCommand(StateType.None);
+                return;
+            }
+        }
 
-    public event Action<float, float, float> HealthChanged; // (current, max, amount)
-
-    public CombatantStats(float maxHealth)
-    {
-        MaxHealth = maxHealth;
-        Health = maxHealth;
+        Debug.Log($"CurrentCommand: {CurrentCommand}, Side: {Side}");
     }
 
-    public void ApplyDamage(float amount)
+    /// <summary>
+    /// キャラの体力管理を行う
+    /// </summary>
+    public sealed class CombatantStats
     {
-        if (amount <= 0f || Health <= 0f) return;
-        Health = Math.Max(0f, Health - amount);
-        HealthChanged?.Invoke(Health, MaxHealth, amount);
+        public float MaxHealth { get; }
+        public float Health { get; private set; }
+
+        public event Action<float, float, float> HealthChanged; // (current, max, amount)
+
+        public CombatantStats(float maxHealth)
+        {
+            MaxHealth = maxHealth;
+            Health = maxHealth;
+        }
+
+        public void ApplyDamage(float amount)
+        {
+            if (amount <= 0f || Health <= 0f) return;
+            Health = Math.Max(0f, Health - amount);
+            HealthChanged?.Invoke(Health, MaxHealth, amount);
+        }
     }
 }

@@ -14,7 +14,6 @@ public sealed class TechniqueController
     {
         CameraShake.Instance.ShakeFingerStrike();
         var resolver = new CombatResolver(attacker, defender, DamageKind.FingerStrike);
-        resolver.DamageApplied += amt => defender.Stats.ApplyDamage(amt);
         resolver.ApplyDamage();
     }
 
@@ -22,7 +21,6 @@ public sealed class TechniqueController
     public void OnBeamImpact(CombatantContext attacker, CombatantContext defender)
     {
         var resolver = new CombatResolver(attacker, defender, DamageKind.Beam);
-        resolver.DamageApplied += amt => defender.Stats.ApplyDamage(amt);
         resolver.ApplyDamage();
     }
 }
@@ -38,8 +36,6 @@ public sealed class CombatResolver
     readonly CombatantContext attacker;
     readonly CombatantContext defender;
     readonly DamageKind kind;
-
-    public event Action<float> DamageApplied; // (request, finalAmount)
 
     public CombatResolver(CombatantContext attacker, CombatantContext defender, DamageKind kind)
     {
@@ -65,8 +61,21 @@ public sealed class CombatResolver
 
         float multiplier = 1.0f;
         float finalAmount = Math.Max(0f, attacker.Data.Power * multiplier);
-        // defender.Stats.ApplyDamage(finalAmount);
 
-        DamageApplied?.Invoke(finalAmount);
+        if(defender.CurrentCommand != StateType.Counter)
+        {
+            defender.Stats.ApplyDamage(finalAmount);
+            defender.TrySetCommand(StateType.Hit);
+        }
+        else
+        {
+            // カウンター成功
+            attacker.FingerStrike.Notify(false);
+            defender.Counter.Success();
+
+            attacker.Stats.ApplyDamage(finalAmount * CombatState.Counter.CounterDamageRatio);
+            bool broken = attacker.Break.BreakCountDown();
+            if(!broken) attacker.TrySetCommand(StateType.Hit);
+        }            
     }
 }

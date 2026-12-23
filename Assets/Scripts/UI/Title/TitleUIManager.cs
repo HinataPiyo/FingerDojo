@@ -10,8 +10,6 @@ public class TitleUIManager : SceneSingleton<TitleUIManager>
     [SerializeField] Canvas homeCnavas;
     [SerializeField] Canvas difficultyCanvas;
 
-    public EenmyDifficultyListSO.Data SelectEnemyData { get; private set; }
-
     protected override void OnSingletonAwake()
     {
         Initialize();
@@ -42,29 +40,5 @@ public class TitleUIManager : SceneSingleton<TitleUIManager>
     {
         homeCnavas.enabled = true;
         difficultyCanvas.enabled = false;
-    }
-
-    /// <summary>
-    /// 難易度を設定する処理
-    /// </summary>
-    /// <param name="select">難易度</param>
-    public void SetDifficultyMode(EenmyDifficultyListSO.Data select)
-    {
-        // 有効なEnemyProfileがなければ、未設定データのままBattleSceneへ進ませない。
-        if (select == null || select.profileSO == null)
-        {
-            Debug.LogError("Cannot start a battle without a selected enemy difficulty profile.", this);
-            return;
-        }
-
-        // Scene上のボタン割当とプロフィールの難易度IDの食い違いを遷移前に検出する。
-        if (select.profileSO.DifficultyId != select.difficultyId)
-        {
-            Debug.LogError("The selected difficulty does not match its enemy profile.", this);
-            return;
-        }
-
-        SelectEnemyData = select;        // 難易度を設定
-        SceneManager.LoadScene(1);  // GameSceneに遷移
     }
 }
