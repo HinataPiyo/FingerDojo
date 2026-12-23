@@ -1,0 +1,55 @@
+using UnityEngine;
+using UnityEngine.Events;
+
+/// <summary>
+/// BattleScene最上のクラス
+/// </summary>
+public sealed class BattleSceneBridge : MonoBehaviour
+{
+    [Header("Self")]
+    [SerializeField] PlayerCommandInput playerCommandInput = null!;
+    [SerializeField] FingerStrikeQTE qte_FingerStrike = null!;
+    [SerializeField] CombatantView selfView = null!;
+    [SerializeField] CombatantDataSO selfData = null!;
+
+
+    [Header("Opponent")]
+    [SerializeField] CombatantView opponentView = null!;
+    [SerializeField] CombatantDataSO opponentData = null!;
+
+    BattleRoot battleRoot;
+
+    void Awake()
+    {
+        StartNewMatch();
+    }
+
+    /// <summary>
+    /// 新しい試合を開始する
+    /// </summary>
+    void StartNewMatch()
+    {
+        // 既存購読を切る
+        selfView.Unbind();
+        opponentView.Unbind();
+
+        // 新しいMatchのRootを生成
+        battleRoot = new BattleRoot(selfData.Data, opponentData.Data);
+
+        // SelfのQTE登録
+        battleRoot.Self.FingerStrike.OnFingerStrike += (active) => { if(active) qte_FingerStrike.StartQTE(); };
+        qte_FingerStrike.OnTimingDecided += (grade) => {
+            battleRoot.TryRequestCommand(CombatantSide.Self, StateType.FingerStrike, false);
+        };
+
+        // 双方を同じViewクラスでバインド
+        playerCommandInput.Bind(battleRoot);
+        selfView.Bind(battleRoot.Self, battleRoot.Technique);
+        opponentView.Bind(battleRoot.Opponent, battleRoot.Technique);
+    }
+
+    void Update()
+    {
+        battleRoot.Tick(Time.deltaTime);
+    }
+}

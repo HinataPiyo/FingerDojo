@@ -16,6 +16,6 @@ public class SelectDifficultyButton : MonoBehaviour
     /// </summary>
     void ButtonOnClick()
     {
-        TitleUIManager.instance.ChangeTitleToDifficulty();
+        TitleUIManager.Instance.ChangeTitleToDifficulty();
     }
 }

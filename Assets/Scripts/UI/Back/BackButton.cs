@@ -7,7 +7,7 @@ public class BackButton : MonoBehaviour
     /// </summary>
     public void DifficultyToHome()
     {
-        TitleUIManager.instance.ChangeDifficultyToTitle();
+        TitleUIManager.Instance.ChangeDifficultyToTitle();
     }
 
     /// <summary>

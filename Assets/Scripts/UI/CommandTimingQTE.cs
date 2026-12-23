@@ -8,7 +8,6 @@ using UnityEngine.EventSystems;
 /// </summary>
 public class CommandTimingQTE : MonoBehaviour, IPointerDownHandler
 {
-    [SerializeField] PlayerStateController playerState;
     [SerializeField] TimingBarController timingBarCtrl;
     Button button;
 
@@ -35,11 +34,16 @@ public class CommandTimingQTE : MonoBehaviour, IPointerDownHandler
         // ボタンが押せない状態なら何もしない
         if (button.interactable == false) return;
 
-        CombatCalculator.instance.PlayerToEnemyAttack(timingBarCtrl.CheckTiming());
+        // CombatCalculator.Instance.PlayerToEnemyAttack(timingBarCtrl.CheckTiming());
         timingBarCtrl.TimingJudgeText();          // タイミングを判定したときにテキストを表示させる
         // タイミングアクション決定時、コルーチン開始
         timingBarCtrl.CorDecideTimingQTE(() => EndTimingQTE());
         button.interactable = false;
+    }
+
+    public void StartQTE()
+    {
+        gameObject.SetActive(true);
     }
 
     /// <summary>
@@ -48,10 +52,10 @@ public class CommandTimingQTE : MonoBehaviour, IPointerDownHandler
     public void EndTimingQTE()
     {
         // 攻撃判定の後にこの処理が来るので、Break中はステートを変えない
-        if (playerState.State != BattleState.Break)
-        {
-            playerState.StateChange(BattleState.Idle, null);
-        }
+        // if (playerState.State != BattleState.Break)
+        // {
+        //     playerState.StateChange(BattleState.Idle, null);
+        // }
 
         gameObject.SetActive(false);
     }
