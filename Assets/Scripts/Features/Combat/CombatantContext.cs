@@ -20,6 +20,7 @@ public sealed class CombatantContext
     public Rest Rest { get; }
     public Counter Counter { get; }
     public Break Break { get; }
+    public Taunt Taunt { get; }
 
     // --- Commands --- 
 
@@ -63,6 +64,8 @@ public sealed class CombatantContext
         Rest = new Rest(Data.RestDuration);
         Counter = new Counter();
         Break = new Break(Data.BreakCount);
+        Taunt = new Taunt();
+
         Break.OnBreakOut += PublishBreakOut;
     }
 
@@ -81,6 +84,7 @@ public sealed class CombatantContext
             {
                 if (CurrentCommand == StateType.Rest) Rest.StopRest();
                 else if (CurrentCommand == StateType.BreakOut) Break.ResetBreakCount();
+                else if (CurrentCommand == StateType.Taunt) Taunt.StopTaunt();
 
                 if(Side == CombatantSide.Self && CurrentCommand == StateType.FingerStrike) return;
                 

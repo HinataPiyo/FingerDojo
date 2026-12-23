@@ -26,6 +26,7 @@ public class CombatantView : MonoBehaviour
     // --- Events ---
     System.Action<bool> fingerStrikeHandler;
     System.Action<bool> breakHandler;
+    System.Action<bool> tauntHandler;
     System.Action counterHandler;
     System.Action counterSuccessHandler;
     System.Action<bool> restHandler;
@@ -51,6 +52,7 @@ public class CombatantView : MonoBehaviour
         counterSuccessHandler = () => { Instantiate(effect_Counter, pos_Effect_Counter.position, Quaternion.identity); text_Counter.SetActive(true); anim.SetTrigger("Counter_Success"); };
         healthHandler = (cur, max, amt) => { onApplyDamageUI?.Invoke(transform.position, amt); healthSlider.HitSetHealthUI(cur, max); anim.SetTrigger("Hit"); };
         breakCountHandler = count => text_BreakCount.text = count.ToString();
+        tauntHandler = active => anim.SetBool("Taunt", active);
 
         context.FingerStrike.OnFingerStrike += fingerStrikeHandler;
         context.Break.OnBreakOut += breakHandler;
@@ -60,7 +62,8 @@ public class CombatantView : MonoBehaviour
         context.Counter.OnCounterChanged += counterHandler;
         context.Counter.OnCounterSuccess += counterSuccessHandler;
         context.Rest.OnRestChanged += restHandler;
-        // context.OnTaunt += () => anim.SetTrigger("Taunt");
+        context.Taunt.OnTauntChanged += tauntHandler;
+        
         // context.OnTechnique += () => anim.SetTrigger("Technique");
 
         // Health UI
@@ -92,7 +95,7 @@ public class CombatantView : MonoBehaviour
         context.Rest.OnRestChanged -= restHandler;
         context.Stats.HealthChanged -= healthHandler;
         context.Break.OnBreakCountChanged -= breakCountHandler;
-        // context.OnTaunt -= () => anim.SetTrigger("Taunt");
+        context.Taunt.OnTauntChanged -= tauntHandler;
         // context.OnTechnique -= () => anim.SetTrigger("Technique");
 
         context = null;

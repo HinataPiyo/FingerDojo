@@ -1,3 +1,4 @@
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -61,6 +62,10 @@ public sealed class BattleRoot
             case StateType.Counter:
                 combatant.TrySetCommand(command);
                 combatant.Counter.StartCounter();
+                return true;
+            case StateType.Taunt:
+                combatant.TrySetCommand(command);
+                combatant.Taunt.StartTaunt();
                 return true;
             default: return false;
         }
