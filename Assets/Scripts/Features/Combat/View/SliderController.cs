@@ -11,7 +11,7 @@ public class SliderController : MonoBehaviour
     [SerializeField] float updateWaitTime = 1f;
     Coroutine cor;
 
-    float beforHP;
+    float befor;
     WaitForSeconds updateWait;
 
     void Awake()
@@ -22,10 +22,10 @@ public class SliderController : MonoBehaviour
     /// <summary>
     /// スライダーを更新
     /// </summary>
-    public void HitSetHealthUI(float now, float max)
+    public void HitSetSliderUI(float now, float max)
     {
-        beforHP = frontSlider.value;
-        beforSlider.value = beforHP;
+        befor = frontSlider.value;
+        beforSlider.value = befor;
         frontSlider.value = now / max;
 
         if (cor != null)
@@ -34,10 +34,10 @@ public class SliderController : MonoBehaviour
             cor = null;
         }
 
-        cor = StartCoroutine(HealthSliderMotion());
+        cor = StartCoroutine(SliderMotion());
     }
 
-    public void RefreshSetHealthUI(float now, float max)
+    public void RefreshSetSliderUI(float now, float max)
     {
         frontSlider.value = now / max;
     }
@@ -45,7 +45,7 @@ public class SliderController : MonoBehaviour
     /// <summary>
     /// 体力スライダーのアニメーション
     /// </summary>
-    IEnumerator HealthSliderMotion()
+    IEnumerator SliderMotion()
     {
         yield return updateWait;
 
@@ -53,7 +53,7 @@ public class SliderController : MonoBehaviour
         while (elapsed > 0)
         {
             elapsed -= Time.deltaTime;
-            float val = Mathf.LerpUnclamped(frontSlider.value, beforHP, elapsed);
+            float val = Mathf.LerpUnclamped(frontSlider.value, befor, elapsed);
             beforSlider.value = val;
 
             yield return null;

@@ -43,9 +43,6 @@ public class PlayerCommandInput : MonoBehaviour
             OnStateChanged);
     }
 
-    [System.Obsolete("Use Bind(BattleSession) instead.")]
-    public void Bind(BattleRoot root) => Bind((BattleSession)root);
-
     public void Unbind()
     {
         btn_FingerStrike.onClick.RemoveListener(OnFingerStrikeClicked);

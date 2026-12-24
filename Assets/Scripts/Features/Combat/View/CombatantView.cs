@@ -83,11 +83,21 @@ public class CombatantView : MonoBehaviour
             OnRestChanged);
 
         // Health UI update
-        healthSlider.RefreshSetHealthUI(context.Stats.Health, context.Stats.MaxHealth);
-        subscriptions.Subscribe<System.Action<float, float, float>>(
+        healthSlider.RefreshSetSliderUI(context.Stats.Health, context.Stats.MaxHealth);
+        subscriptions.Subscribe<System.Action<float, float>>(
             h => context.Stats.HealthChanged += h,
             h => context.Stats.HealthChanged -= h,
             OnHealthChanged);
+        subscriptions.Subscribe<System.Action<float>>(
+            h => context.Stats.DamageTaken += h,
+            h => context.Stats.DamageTaken -= h,
+            OnDamageTaken);
+        
+        staminaSlider.RefreshSetSliderUI(context.Stats.Stamina, context.Stats.MaxStamina);
+        subscriptions.Subscribe<System.Action<float, float, float>>(
+            h => context.Stats.StaminaChanged += h,
+            h => context.Stats.StaminaChanged -= h,
+            OnStaminaChanged);
 
         // Technique animation
         subscriptions.Subscribe<System.Action<int>>(
@@ -142,14 +152,22 @@ public class CombatantView : MonoBehaviour
         effect_Rest.SetActive(active);
     }
 
-    /// <summary>体力変化をダメージUI、体力バー、被弾アニメーションへ反映する。</summary>
-    void OnHealthChanged(float current, float max, float amount)
+    /// <summary>体力の増減を体力バーへ反映する。</summary>
+    void OnHealthChanged(float current, float max)
+    {
+        healthSlider.HitSetSliderUI(current, max);
+    }
+
+    /// <summary>被弾時だけダメージ表示と被弾アニメーションを実行する。</summary>
+    void OnDamageTaken(float amount)
     {
         onApplyDamageUI?.Invoke(transform.position, amount);
-        healthSlider.HitSetHealthUI(current, max);
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("Hit");
     }
+
+    void OnStaminaChanged(float now, float max, float amount)
+        => staminaSlider.HitSetSliderUI(now, max);
 
     /// <summary>選択された技モーション番号をAnimatorへ設定する。</summary>
     void OnTechniqueMotionClicked(int motionIndex) => anim.SetInteger("Motion", motionIndex);

@@ -57,7 +57,7 @@ public sealed class CombatantContext
         Data = data;
 
         FingerStrike = new FingerStrike(Data.Power);
-        Stats = new CombatantStats(Data.Health, Data.Stamina, Data.RestRateHealth, Data.RestRateStamina);
+        Stats = new CombatantStats(Data.Health, Data.Stamina, Data.RestHealthRatePerSecond, Data.RestStaminaRatePerSecond);
         Rest = new Rest(Data.RestDuration);
         Counter = new Counter();
         Break = new Break(Data.BreakCount);
@@ -71,7 +71,12 @@ public sealed class CombatantContext
 
     void PublishBreakOut(bool active)
     {
-        if (active) TryTransitionTo(StateType.BreakOut);
+        // ブレイク成立時に定義済みコストを消費してから BreakOut 状態へ移行する。
+        if (active)
+        {
+            Stats.ApplyDecreaseStamina(CombatantData.StaminaCostByAction.Break);
+            TryTransitionTo(StateType.BreakOut);
+        }
         else TryTransitionTo(StateType.None);
     }
 
@@ -85,6 +90,9 @@ public sealed class CombatantContext
 
     public void Tick(float dt)
     {
+        // Rest 状態の経過時間分だけ、CombatantStats の体力とスタミナを回復する。
+        if (CurrentState == StateType.Rest) Stats.ApplyRest(dt);
+
         if (StateMachine.Tick(dt)) return;
 
         Debug.Log($"CurrentState: {CurrentState}, Side: {Side}");
@@ -101,27 +109,33 @@ public sealed class CombatantContext
         public float MaxStamina { get; }
         public float Stamina { get; private set; }
 
-        public float RestHealthAmount { get; private set; }
-        public float RestStaminaAmount { get; private set; }
+        public float RestHealthRatePerSecond { get; }
+        public float RestStaminaRatePerSecond { get; }
 
-        public event Action<float, float, float> HealthChanged; // (current, max, amount)
+        public event Action<float, float> HealthChanged; // (current, max)
+        public event Action<float> DamageTaken; // 実際に受けたダメージ量
         public event Action<float, float, float> StaminaChanged; // (current, max)
 
-        public CombatantStats(float maxHealth, float maxStamina, float restHealthAmount, float restStaminaAmount)
+        public CombatantStats(float maxHealth, float maxStamina, float restHealthRatePerSecond, float restStaminaRatePerSecond)
         {
             MaxHealth = maxHealth;
             Health = maxHealth;
             MaxStamina = maxStamina;
             Stamina = maxStamina;
-            RestHealthAmount = restHealthAmount;
-            RestStaminaAmount = restStaminaAmount;
+            RestHealthRatePerSecond = restHealthRatePerSecond;
+            RestStaminaRatePerSecond = restStaminaRatePerSecond;
         }
 
         public void ApplyDamage(float amount)
         {
             if (amount <= 0f || Health <= 0f) return;
+            float previousHealth = Health;
             Health = Math.Max(0f, Health - amount);
-            HealthChanged?.Invoke(Health, MaxHealth, amount);
+            float actualDamage = previousHealth - Health;
+            if (actualDamage <= 0f) return;
+
+            HealthChanged?.Invoke(Health, MaxHealth);
+            DamageTaken?.Invoke(actualDamage);
         }
 
         public void ApplyDecreaseStamina(float amount)
@@ -131,16 +145,23 @@ public sealed class CombatantContext
         }
 
         /// <summary>
-        /// 回復処理
+        /// 秒間回復率を最大値に掛け、経過時間に応じて回復する。0.1 は最大値の10%/秒を表す。
         /// </summary>
+        /// <param name="dt">回復する時間（秒）。</param>
         public void ApplyRest(float dt)
         {
-            Health += RestHealthAmount * dt;
-            Stamina += RestStaminaAmount * dt;
+            if (dt <= 0f) return;
+
+            float healthRecovered = MaxHealth * RestHealthRatePerSecond * dt;
+            float staminaRecovered = MaxStamina * RestStaminaRatePerSecond * dt;
+            float previousHealth = Health;
+            Health += healthRecovered;
+            Stamina += staminaRecovered;
             Health = Math.Min(MaxHealth, Health);
             Stamina = Math.Min(MaxStamina, Stamina);
-            StaminaChanged?.Invoke(Stamina, MaxStamina, RestStaminaAmount * dt);
-            HealthChanged?.Invoke(Health, MaxHealth, RestHealthAmount * dt);
+
+            StaminaChanged?.Invoke(Stamina, MaxStamina, staminaRecovered);
+            if (Health != previousHealth) HealthChanged?.Invoke(Health, MaxHealth);
         }
     }
 }

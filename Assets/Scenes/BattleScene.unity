@@ -1141,8 +1141,8 @@ MonoBehaviour:
   parent: {fileID: 779948469}
   correctSequence:
   - {fileID: 21300000, guid: e465375a409bfd14b8dd2eccf675956c, type: 3}
-  - {fileID: 21300000, guid: a49149c9e3b25a84e9265a49f474501e, type: 3}
-  - {fileID: 21300000, guid: 6663b9fc62bc44944903c0cbd55b8309, type: 3}
+  - {fileID: 21300000, guid: 01daa361fd29edb499395c03a71156bc, type: 3}
+  - {fileID: 21300000, guid: aa36c89cb2bcc5f4ba1cb27b61b33bd8, type: 3}
   - {fileID: 21300000, guid: 3e5aeb82b8367fa49be3769eff1a2d4b, type: 3}
 --- !u!225 &392559736
 CanvasGroup:

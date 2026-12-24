@@ -1,5 +1,3 @@
-using System;
-using UnityEngine;
 using UnityEngine.InputSystem;
 
 public enum CombatantSide { Self, Opponent }
@@ -39,11 +37,15 @@ public class BattleSession
         }
 
         if (combatant.CurrentState == StateType.Rest || combatant.CurrentState == StateType.BreakOut) return false;
+        // 行動ごとのコストを実行前に確認し、受理できる行動だけスタミナを消費する。
+        float staminaCost = GetStaminaCost(action);
+        if (combatant.Stats.Stamina < staminaCost) return false;
         switch (action)
         {
             case StateType.FingerStrike:
                 if (combatant.CurrentState == StateType.FingerStrike) return false;
-                combatant.TryTransitionTo(action);
+                if (!combatant.TryTransitionTo(action)) return false;
+                combatant.Stats.ApplyDecreaseStamina(staminaCost);
                 combatant.FingerStrike.Notify(true);
                 return true;
             case StateType.Rest:
@@ -51,26 +53,41 @@ public class BattleSession
                 combatant.Rest.StartRest();
                 return true;
             case StateType.Counter:
-                combatant.TryTransitionTo(action);
+                if (!combatant.TryTransitionTo(action)) return false;
+                combatant.Stats.ApplyDecreaseStamina(staminaCost);
                 combatant.Counter.StartCounter();
                 return true;
             case StateType.Taunt:
-                combatant.TryTransitionTo(action);
+                if (!combatant.TryTransitionTo(action)) return false;
+                combatant.Stats.ApplyDecreaseStamina(staminaCost);
                 combatant.Taunt.StartTaunt();
                 return true;
             case StateType.Technique:
-                combatant.TryTransitionTo(action);
+                if (!combatant.TryTransitionTo(action)) return false;
+                combatant.Stats.ApplyDecreaseStamina(staminaCost);
                 combatant.Technique.StartTechnique();
                 return true;
             default: return false;
         }
     }
 
-    [Obsolete("Use RequestAction instead.")]
-    public bool TryRequestCommand(CombatantSide actor, StateType command, bool active = true)
-        => RequestAction(actor, command, active);
-
-    public void SubmitQteInput(CombatantSide actor, int inputId) { }
+    /// <summary>
+    /// 行動のスタミナコストを返す
+    /// </summary>
+    /// <param name="action">行動</param>
+    /// <returns>スタミナコスト</returns>
+    static float GetStaminaCost(StateType action)
+    {
+        switch (action)
+        {
+            case StateType.FingerStrike: return CombatantData.StaminaCostByAction.FingerStrike;
+            case StateType.Counter: return CombatantData.StaminaCostByAction.Counter;
+            case StateType.BreakOut: return CombatantData.StaminaCostByAction.Break;
+            case StateType.Taunt: return CombatantData.StaminaCostByAction.Taunt;
+            case StateType.Technique: return CombatantData.StaminaCostByAction.Technique;
+            default: return 0f;
+        }
+    }
 
     public void Tick(float deltaTime)
     {
@@ -83,11 +100,4 @@ public class BattleSession
         else if(Keyboard.current != null && Keyboard.current.vKey.isPressed)
             RequestAction(CombatantSide.Opponent, StateType.FingerStrike, false);
     }
-}
-
-/// <summary>Compatibility name retained for existing scene and external callers.</summary>
-[Obsolete("Use BattleSession instead.")]
-public sealed class BattleRoot : BattleSession
-{
-    public BattleRoot(CombatantData self, CombatantData opp) : base(self, opp) { }
 }

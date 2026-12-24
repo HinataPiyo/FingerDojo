@@ -1,11 +1,16 @@
 fileFormatVersion: 2
-guid: b7f2c36450115b547ba9def86d691e34
+guid: 01daa361fd29edb499395c03a71156bc
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -4345025318290699895
-    second: "\u9053\u5834\u3000\u80CC\u666F\u30A4\u30E9\u30B9\u30C8\u3000\u5915\u65B9\u30A4\u30E9\u30B9\u30C8
-      (1)_0"
+      213: -1454219627421592280
+    second: Self_Tecnique_1_0
+  - first:
+      213: -450795565935396585
+    second: Self_Tecnique_1_1
+  - first:
+      213: -4107487303335090600
+    second: Self_Tecnique_1_2
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -52,12 +57,14 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
-  spriteBorder: {x: 0, y: 135, z: 0, w: 0}
+  spritePixelsToUnits: 300
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
   alphaIsTransparency: 1
+  spriteTessellationMethod: 0
   spriteTessellationDetail: -1
+  spriteGeometrySubdivision: -1
   textureType: 8
   textureShape: 1
   singleChannelComponent: 0
@@ -98,7 +105,7 @@ TextureImporter:
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
   - serializedVersion: 4
-    buildTarget: Android
+    buildTarget: WebGL
     maxTextureSize: 2048
     resizeAlgorithm: 0
     textureFormat: -1
@@ -114,24 +121,67 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: "\u9053\u5834\u3000\u80CC\u666F\u30A4\u30E9\u30B9\u30C8\u3000\u5915\u65B9\u30A4\u30E9\u30B9\u30C8
-        (1)_0"
+      name: Self_Tecnique_1_0
       rect:
         serializedVersion: 2
         x: 0
-        y: 0
-        width: 454
-        height: 340
+        y: 576
+        width: 176
+        height: 448
       alignment: 0
-      pivot: {x: 0.5, y: 0.5}
+      pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 98944337e7e53b3c0800000000000000
-      internalID: -4345025318290699895
+      spriteID: 825922224f291dbe0800000000000000
+      internalID: -1454219627421592280
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Self_Tecnique_1_1
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 808
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 719791a32d37eb9f0800000000000000
+      internalID: -450795565935396585
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Self_Tecnique_1_2
+      rect:
+        serializedVersion: 2
+        x: 28
+        y: 0
+        width: 996
+        height: 1024
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 856e84d5f064ff6c0800000000000000
+      internalID: -4107487303335090600
       vertices: []
       indices: 
       edges: []
@@ -141,7 +191,7 @@ TextureImporter:
     physicsShape: []
     bones: []
     spriteID: 5e97eb03825dee720800000000000000
-    internalID: 1537655665
+    internalID: 0
     vertices: []
     indices: 
     edges: []
@@ -150,9 +200,12 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      "\u9053\u5834\u3000\u80CC\u666F\u30A4\u30E9\u30B9\u30C8\u3000\u5915\u65B9\u30A4\u30E9\u30B9\u30C8 (1)_0": -4345025318290699895
+      Self_Tecnique_1_0: -1454219627421592280
+      Self_Tecnique_1_1: -450795565935396585
+      Self_Tecnique_1_2: -4107487303335090600
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
   assetBundleName: 
   assetBundleVariant: 
+  script: {fileID: 21037, guid: 0000000000000000e000000000000000, type: 0}

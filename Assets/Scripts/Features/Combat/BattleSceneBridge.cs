@@ -64,10 +64,10 @@ public sealed class BattleSceneBridge : MonoBehaviour
             h => battleSession.Self.Technique.TechniqueStarted += h,
             h => battleSession.Self.Technique.TechniqueStarted -= h,
             OnTechniqueStarted);
-        subscriptions.Subscribe<Action<float, float, float>>(
-            h => battleSession.Self.Stats.HealthChanged += h,
-            h => battleSession.Self.Stats.HealthChanged -= h,
-            OnSelfHealthChanged);
+        subscriptions.Subscribe<Action<float>>(
+            h => battleSession.Self.Stats.DamageTaken += h,
+            h => battleSession.Self.Stats.DamageTaken -= h,
+            OnSelfDamageTaken);
         subscriptions.Subscribe<Action<int>>(
             h => qte_Technique.MotionButtonClicked += h,
             h => qte_Technique.MotionButtonClicked -= h,
@@ -111,8 +111,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// <summary>戦闘モデルからの技開始通知を技QTEへ伝える。</summary>
     void OnTechniqueStarted() => qte_Technique.StartTechnique();
 
-    /// <summary>自分の体力変化を受け、進行中の技QTEを停止する。</summary>
-    void OnSelfHealthChanged(float current, float max, float amount)
+    /// <summary>自分が被弾した場合に、進行中の技QTEを停止する。</summary>
+    void OnSelfDamageTaken(float amount)
         => qte_Technique.StopTechnique();
 
     /// <summary>技QTEで選択されたモーション番号を戦闘モデルへ渡す。</summary>

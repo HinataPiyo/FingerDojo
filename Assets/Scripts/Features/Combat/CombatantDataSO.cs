@@ -40,12 +40,14 @@ public sealed class CombatantData
     public int Stamina => stamina;
     public int Power => power;
 
-    [Header("1秒間で回復する量%")]
+    [Header("Rest 初期値")]
     [SerializeField] float rest_Duration = 2f;
-    [SerializeField] float restRate_Health = 1f;
-    [SerializeField] float restRate_Stamina = 3f;
-    public float RestRateHealth => restRate_Health;
-    public float RestRateStamina => restRate_Stamina;
+
+    [Header("1秒あたりの回復率（0.1 = 最大値の10%）")]
+    [SerializeField, Range(0, 1f), Tooltip("最大体力に対する1秒あたりの回復割合。0.1は10%を表します。")] float restRate_Health = 0.1f;
+    [SerializeField, Range(0, 1f), Tooltip("最大スタミナに対する1秒あたりの回復割合。0.1は10%を表します。")] float restRate_Stamina = 0.2f;
+    public float RestHealthRatePerSecond => restRate_Health;
+    public float RestStaminaRatePerSecond => restRate_Stamina;
     public float RestDuration => rest_Duration;
 
     [Header("Taunt 初期値")]
