@@ -18,7 +18,8 @@ public sealed class CombatantData
         public static readonly float FingerStrike = 0.5f;
         public static readonly float Hit = 0.25f;
         public static readonly float Counter = 0.3f;
-        public static readonly float CounterSuccess = 0.5f;
+        public static readonly float TechniqueSuccess = 0.5f;
+        public static readonly float TechniqueFail = 0.5f;
     }
     
     [Header("基本ステータス")]

@@ -21,43 +21,58 @@ public class PlayerCommandInput : MonoBehaviour
     [Header("Button CanvasGroup")]
     [SerializeField] CanvasGroup btnCanvasGroup;
 
-    BattleRoot battleRoot;
-    System.Action<StateType, StateType> OnCommandChanged;
+    BattleSession battleSession;
+    EventSubscriptionScope subscriptions;
 
-    public void Bind(BattleRoot root)
+    public void Bind(BattleSession root)
     {
         Unbind();
-        battleRoot = root;
+        battleSession = root;
 
-        btn_FingerStrike.onClick.AddListener(() => OnCommand(StateType.FingerStrike, true));
-        btn_Counter.onClick.AddListener(() => OnCommand(StateType.Counter));
-        btn_Rest.onClick.AddListener(() => OnCommand(StateType.Rest));
-        btn_Taunt.onClick.AddListener(() => OnCommand(StateType.Taunt));
-        btn_Technique.onClick.AddListener(() => OnCommand(StateType.Technique));
+        btn_FingerStrike.onClick.AddListener(OnFingerStrikeClicked);
+        btn_Counter.onClick.AddListener(OnCounterClicked);
+        btn_Rest.onClick.AddListener(OnRestClicked);
+        btn_Taunt.onClick.AddListener(OnTauntClicked);
+        btn_Technique.onClick.AddListener(OnTechniqueClicked);
 
         // 他行動中はボタンを無効化する
-        OnCommandChanged += (prev, next) => SetButtonsInteractable(next == StateType.None);
-        battleRoot.Self.CommandChanged += OnCommandChanged;
+        subscriptions = new EventSubscriptionScope();
+        subscriptions.Subscribe<System.Action<StateType, StateType>>(
+            h => battleSession.Self.StateChanged += h,
+            h => battleSession.Self.StateChanged -= h,
+            OnStateChanged);
     }
+
+    [System.Obsolete("Use Bind(BattleSession) instead.")]
+    public void Bind(BattleRoot root) => Bind((BattleSession)root);
 
     public void Unbind()
     {
-        btn_FingerStrike.onClick.RemoveAllListeners();
-        btn_Counter.onClick.RemoveAllListeners();
-        btn_Rest.onClick.RemoveAllListeners();
-        btn_Taunt.onClick.RemoveAllListeners();
-        btn_Technique.onClick.RemoveAllListeners();
+        btn_FingerStrike.onClick.RemoveListener(OnFingerStrikeClicked);
+        btn_Counter.onClick.RemoveListener(OnCounterClicked);
+        btn_Rest.onClick.RemoveListener(OnRestClicked);
+        btn_Taunt.onClick.RemoveListener(OnTauntClicked);
+        btn_Technique.onClick.RemoveListener(OnTechniqueClicked);
 
-        if(battleRoot != null)
-            battleRoot.Self.CommandChanged -= OnCommandChanged;
-        battleRoot = null;
+        subscriptions?.Dispose();
+        subscriptions = null;
+        battleSession = null;
     }
+
+    void OnFingerStrikeClicked() => OnCommand(StateType.FingerStrike);
+    void OnCounterClicked() => OnCommand(StateType.Counter);
+    void OnRestClicked() => OnCommand(StateType.Rest);
+    void OnTauntClicked() => OnCommand(StateType.Taunt);
+    void OnTechniqueClicked() => OnCommand(StateType.Technique);
+
+    void OnStateChanged(StateType previous, StateType current)
+        => SetButtonsInteractable(current == StateType.None);
 
     public void OnCommand(StateType type, bool active = true)
     {
-        if(battleRoot == null) return;
+        if(battleSession == null) return;
 
-        bool accepted = battleRoot.TryRequestCommand(CombatantSide.Self, type, active);
+        bool accepted = battleSession.RequestAction(CombatantSide.Self, type, active);
         if(accepted)
         {
             // 必要なら、「スタミナ不足」「条件未達」などのフィードバックだけ出す[cite: 1]

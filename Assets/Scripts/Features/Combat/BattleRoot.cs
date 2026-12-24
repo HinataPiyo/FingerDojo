@@ -1,18 +1,19 @@
-using Unity.VisualScripting;
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 public enum CombatantSide { Self, Opponent }
-public enum StateType { None = -1, Hit, FingerStrike, Counter,  CounterSuccess, BreakOut, Rest, Taunt, Technique }
+public enum StateType { None = -1, Hit, FingerStrike, Counter,  CounterSuccess, BreakOut, Rest, Taunt, Technique, TechniqueSuccess, TechniqueFail }
 
 /// <summary>Owns combat rules and routes commands from any actor/controller.</summary>
-public sealed class BattleRoot
+public class BattleSession
 {
     public CombatantContext Self { get; }
     public CombatantContext Opponent { get; }
-    public TechniqueController Technique { get; } = new();
+    public CombatActionResolver Technique { get; } = new();
+    public CombatActionResolver ActionResolver => Technique;
 
-    public BattleRoot(CombatantData self, CombatantData opp)
+    public BattleSession(CombatantData self, CombatantData opp)
     {
         Self = new CombatantContext(CombatantSide.Self, self);
         Opponent = new CombatantContext(CombatantSide.Opponent, opp);
@@ -21,44 +22,51 @@ public sealed class BattleRoot
     public CombatantContext Get(CombatantSide side) => side == CombatantSide.Self ? Self : Opponent;
 
     /// <summary>
-    /// 発動するコマンドを試みる
+    /// Requests an action from a combatant and applies the existing acceptance rules.
     /// </summary>
-    /// <param name="actor">誰が行うか</param>
-    public bool TryRequestCommand(CombatantSide actor, StateType command, bool active = true)
+    public bool RequestAction(CombatantSide actor, StateType action, bool active = true)
     {
         var combatant = Get(actor);
-        if (command == StateType.FingerStrike && !active)
+        if (action == StateType.FingerStrike && !active)
         {
-            if (combatant.CurrentCommand != StateType.FingerStrike) return false;
+            if (combatant.CurrentState != StateType.FingerStrike) return false;
             combatant.FingerStrike.Notify(false);
-            combatant.TrySetCommand(StateType.None);
+            combatant.TryTransitionTo(StateType.None);
             Technique.OnFingerStrikeHit(combatant, Get(actor == CombatantSide.Self ? CombatantSide.Opponent : CombatantSide.Self));
             return true;
         }
 
-        if (combatant.CurrentCommand == StateType.Rest || combatant.CurrentCommand == StateType.BreakOut) return false;
-        switch (command)
+        if (combatant.CurrentState == StateType.Rest || combatant.CurrentState == StateType.BreakOut) return false;
+        switch (action)
         {
             case StateType.FingerStrike:
-                if (combatant.CurrentCommand == StateType.FingerStrike) return false;
-                combatant.TrySetCommand(command);
+                if (combatant.CurrentState == StateType.FingerStrike) return false;
+                combatant.TryTransitionTo(action);
                 combatant.FingerStrike.Notify(true);
                 return true;
             case StateType.Rest:
-                combatant.TrySetCommand(command);
+                combatant.TryTransitionTo(action);
                 combatant.Rest.StartRest();
                 return true;
             case StateType.Counter:
-                combatant.TrySetCommand(command);
+                combatant.TryTransitionTo(action);
                 combatant.Counter.StartCounter();
                 return true;
             case StateType.Taunt:
-                combatant.TrySetCommand(command);
+                combatant.TryTransitionTo(action);
                 combatant.Taunt.StartTaunt();
+                return true;
+            case StateType.Technique:
+                combatant.TryTransitionTo(action);
+                combatant.Technique.StartTechnique();
                 return true;
             default: return false;
         }
     }
+
+    [Obsolete("Use RequestAction instead.")]
+    public bool TryRequestCommand(CombatantSide actor, StateType command, bool active = true)
+        => RequestAction(actor, command, active);
 
     public void SubmitQteInput(CombatantSide actor, int inputId) { }
 
@@ -66,11 +74,18 @@ public sealed class BattleRoot
     {
         Self.Tick(deltaTime);
         Opponent.Tick(deltaTime);
-        if (Keyboard.current != null && Keyboard.current.spaceKey.isPressed && Opponent.CurrentCommand != StateType.Counter)
-            TryRequestCommand(CombatantSide.Opponent, StateType.Counter);
+        if (Keyboard.current != null && Keyboard.current.spaceKey.isPressed && Opponent.CurrentState != StateType.Counter)
+            RequestAction(CombatantSide.Opponent, StateType.Counter);
         else if(Keyboard.current != null && Keyboard.current.bKey.isPressed)
-            TryRequestCommand(CombatantSide.Opponent, StateType.FingerStrike);
+            RequestAction(CombatantSide.Opponent, StateType.FingerStrike);
         else if(Keyboard.current != null && Keyboard.current.vKey.isPressed)
-            TryRequestCommand(CombatantSide.Opponent, StateType.FingerStrike, false);
+            RequestAction(CombatantSide.Opponent, StateType.FingerStrike, false);
     }
+}
+
+/// <summary>Compatibility name retained for existing scene and external callers.</summary>
+[Obsolete("Use BattleSession instead.")]
+public sealed class BattleRoot : BattleSession
+{
+    public BattleRoot(CombatantData self, CombatantData opp) : base(self, opp) { }
 }

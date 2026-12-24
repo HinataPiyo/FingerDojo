@@ -1,7 +1,6 @@
 using UnityEngine;
 using CombatState;
 using System;
-using NUnit.Framework.Constraints;
 
 /// <summary>
 /// 試合ごとに 2つ（Self / Opponent）生成される
@@ -21,24 +20,32 @@ public sealed class CombatantContext
     public Counter Counter { get; }
     public Break Break { get; }
     public Taunt Taunt { get; }
+    public Technique Technique { get; }
 
     // --- Commands --- 
 
-    public StateType CurrentCommand { get; private set; } = StateType.None;
-    public event Action<StateType, StateType> CommandChanged;
-    float commandElapsed;
-    float commandDuration;
+    public CombatStateMachine StateMachine { get; }
+    public StateType CurrentState => StateMachine.CurrentState;
 
-    public bool TrySetCommand(StateType cmd)
+    // Compatibility aliases for existing callers.
+    [Obsolete("Use CurrentState instead.")]
+    public StateType CurrentCommand => CurrentState;
+    public event Action<StateType, StateType> StateChanged
     {
-        if (CurrentCommand == cmd) return false;
-        var previous = CurrentCommand;
-        CurrentCommand = cmd;
-        commandElapsed = 0f;
-        commandDuration = GetDuration(cmd);
-        CommandChanged?.Invoke(previous, cmd);
-        return true;
+        add => StateMachine.StateChanged += value;
+        remove => StateMachine.StateChanged -= value;
     }
+    [Obsolete("Use StateChanged instead.")]
+    public event Action<StateType, StateType> CommandChanged
+    {
+        add => StateMachine.StateChanged += value;
+        remove => StateMachine.StateChanged -= value;
+    }
+
+    public bool TryTransitionTo(StateType state) => StateMachine.TryTransitionTo(state);
+
+    [Obsolete("Use TryTransitionTo instead.")]
+    public bool TrySetCommand(StateType cmd) => TryTransitionTo(cmd);
 
     float GetDuration(StateType command)
     {
@@ -50,6 +57,8 @@ public sealed class CombatantContext
             case StateType.Rest: return Data.RestDuration;
             case StateType.Taunt: return Data.TauntDuration;
             case StateType.Hit: return CombatantData.ActiveTime.Hit;
+            case StateType.TechniqueSuccess: return CombatantData.ActiveTime.TechniqueSuccess;
+            case StateType.TechniqueFail: return CombatantData.ActiveTime.TechniqueFail;
             default: return 0f;
         }
     }
@@ -65,36 +74,32 @@ public sealed class CombatantContext
         Counter = new Counter();
         Break = new Break(Data.BreakCount);
         Taunt = new Taunt();
+        Technique = new Technique();
+        StateMachine = new CombatStateMachine(GetDuration, OnStateExpired);
 
         Break.OnBreakOut += PublishBreakOut;
     }
 
+
     void PublishBreakOut(bool active)
     {
-        if (active) TrySetCommand(StateType.BreakOut);
-        else TrySetCommand(StateType.None);
+        if (active) TryTransitionTo(StateType.BreakOut);
+        else TryTransitionTo(StateType.None);
+    }
+
+    void OnStateExpired(StateType state)
+    {
+        if (state == StateType.Rest) Rest.StopRest();
+        else if (state == StateType.BreakOut) Break.ResetBreakCount();
+        else if (state == StateType.Taunt) Taunt.StopTaunt();
+        else if (state == StateType.Counter) Counter.CounterFail();
     }
 
     public void Tick(float dt)
     {
-        if (CurrentCommand != StateType.None && commandDuration > 0f)
-        {
-            if(CurrentCommand == StateType.FingerStrike) return;
+        if (StateMachine.Tick(dt)) return;
 
-            commandElapsed += dt;
-            if (commandElapsed >= commandDuration)
-            {
-                if (CurrentCommand == StateType.Rest) Rest.StopRest();
-                else if (CurrentCommand == StateType.BreakOut) Break.ResetBreakCount();
-                else if (CurrentCommand == StateType.Taunt) Taunt.StopTaunt();
-                else if (CurrentCommand == StateType.Counter) Counter.CounterFail();
-
-                TrySetCommand(StateType.None);
-                return;
-            }
-        }
-
-        Debug.Log($"CurrentCommand: {CurrentCommand}, Side: {Side}");
+        Debug.Log($"CurrentState: {CurrentState}, Side: {Side}");
     }
 
     /// <summary>
