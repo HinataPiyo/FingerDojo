@@ -5,7 +5,9 @@ using UnityEngine.InputSystem;
 public enum CombatantSide { Self, Opponent }
 public enum StateType { None = -1, Hit, FingerStrike, Counter,  CounterSuccess, BreakOut, Rest, Taunt, Technique, TechniqueSuccess, TechniqueFail }
 
-/// <summary>Owns combat rules and routes commands from any actor/controller.</summary>
+/// <summary>
+/// 戦闘の進行を管理するクラス
+/// </summary>
 public class BattleSession
 {
     public CombatantContext Self { get; }
@@ -22,7 +24,7 @@ public class BattleSession
     public CombatantContext Get(CombatantSide side) => side == CombatantSide.Self ? Self : Opponent;
 
     /// <summary>
-    /// Requests an action from a combatant and applies the existing acceptance rules.
+    /// requestされた行動を処理する
     /// </summary>
     public bool RequestAction(CombatantSide actor, StateType action, bool active = true)
     {
