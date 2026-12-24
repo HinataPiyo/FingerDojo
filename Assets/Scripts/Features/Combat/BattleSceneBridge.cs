@@ -64,10 +64,10 @@ public sealed class BattleSceneBridge : MonoBehaviour
             h => battleSession.Self.Technique.TechniqueStarted += h,
             h => battleSession.Self.Technique.TechniqueStarted -= h,
             OnTechniqueStarted);
-        subscriptions.Subscribe<Action<float>>(
-            h => battleSession.Self.Stats.DamageTaken += h,
-            h => battleSession.Self.Stats.DamageTaken -= h,
-            OnSelfDamageTaken);
+        subscriptions.Subscribe<Action>(
+            h => battleSession.Self.Technique.TechniqueEnded += h,
+            h => battleSession.Self.Technique.TechniqueEnded -= h,
+            OnTechniqueEnded);
         subscriptions.Subscribe<Action<int>>(
             h => qte_Technique.MotionButtonClicked += h,
             h => qte_Technique.MotionButtonClicked -= h,
@@ -80,6 +80,18 @@ public sealed class BattleSceneBridge : MonoBehaviour
             h => qte_Technique.TechniqueFailed += h,
             h => qte_Technique.TechniqueFailed -= h,
             OnTechniqueQteFailed);
+        subscriptions.Subscribe<Action<bool>>(
+            h => qte_Technique.OnShowExample += h,
+            h => qte_Technique.OnShowExample -= h,
+            OnShowExample);
+        subscriptions.Subscribe<Action<float, float>>(
+            h => battleSession.Self.Technique.OnControlDurationChanged += h,
+            h => battleSession.Self.Technique.OnControlDurationChanged -= h,
+            OnControlDurationChanged);
+        subscriptions.Subscribe<Action<float, float, float>>(
+            h => battleSession.Self.Stats.StaminaChanged += h,
+            h => battleSession.Self.Stats.StaminaChanged -= h,
+            CheckCommandInteraction);
 
         playerCommandInput.Bind(battleSession);
         selfView.Bind(battleSession.Self, battleSession.ActionResolver);
@@ -111,9 +123,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// <summary>戦闘モデルからの技開始通知を技QTEへ伝える。</summary>
     void OnTechniqueStarted() => qte_Technique.StartTechnique();
 
-    /// <summary>自分が被弾した場合に、進行中の技QTEを停止する。</summary>
-    void OnSelfDamageTaken(float amount)
-        => qte_Technique.StopTechnique();
+    /// <summary>技の成功・失敗・中断時に操作パネルを閉じる。</summary>
+    void OnTechniqueEnded() => qte_Technique.StopTechnique();
 
     /// <summary>技QTEで選択されたモーション番号を戦闘モデルへ渡す。</summary>
     /// <param name="motionIndex">選択されたモーション番号。</param>
@@ -125,6 +136,19 @@ public sealed class BattleSceneBridge : MonoBehaviour
 
     /// <summary>技QTEの失敗判定を戦闘モデルへ通知する。</summary>
     void OnTechniqueQteFailed() => battleSession.Self.Technique.Fail();
+
+    /// <summary> 技の例示表示中かどうか </summary>
+    /// <param name="show">順番を表示中かどうか</param>
+    void OnShowExample(bool show) => battleSession.Self.Technique.SetControlTechnique(!show);
+
+    /// <summary> 技の制御時間が変化したとき </summary>
+    /// <param name="current">現在の制御時間</param>
+    /// <param name="max">最大制御時間</param>
+    void OnControlDurationChanged(float current, float max)
+        => qte_Technique.OnControlDurationChanged(current, max);
+
+    void CheckCommandInteraction(float now, float max, float amount)
+        => playerCommandInput.CheckCommandInteraction(now);
 
     /// <summary>毎フレーム、試合セッションの状態更新を行う。</summary>
     void Update()

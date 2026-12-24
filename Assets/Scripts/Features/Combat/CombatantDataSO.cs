@@ -20,6 +20,7 @@ public sealed class CombatantData
         public static readonly float Counter = 0.3f;
         public static readonly float TechniqueSuccess = 0.5f;
         public static readonly float TechniqueFail = 0.5f;
+        public static readonly float TechniqueControlDuration = 1.5f;
     }
 
     public static class StaminaCostByAction

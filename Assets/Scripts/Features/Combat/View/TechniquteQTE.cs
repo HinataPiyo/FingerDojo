@@ -8,6 +8,7 @@ using UnityEngine.UI;
 public partial class TechniquteQTE : MonoBehaviour
 {
     [SerializeField] Transform parent;
+    [SerializeField] SliderController durationSlider;
 
     [SerializeField] Sprite[] correctSequence;
     Button[] buttons;
@@ -17,28 +18,9 @@ public partial class TechniquteQTE : MonoBehaviour
     List<Button> shuffle = new List<Button>();
     readonly Dictionary<Button, UnityAction> buttonHandlers = new();
     public event System.Action<int> MotionButtonClicked;
+    public event System.Action<bool> OnShowExample;
     public event System.Action TechniqueSucceeded;
     public event System.Action TechniqueFailed;
-
-    [System.Obsolete("Use MotionButtonClicked instead.")]
-    public event System.Action<int> OnMotionButtonClicked
-    {
-        add => MotionButtonClicked += value;
-        remove => MotionButtonClicked -= value;
-    }
-    [System.Obsolete("Use TechniqueSucceeded instead.")]
-    public event System.Action TechniqueSuccess
-    {
-        add => TechniqueSucceeded += value;
-        remove => TechniqueSucceeded -= value;
-    }
-    [System.Obsolete("Use TechniqueFailed instead.")]
-    public event System.Action TechniqueFail
-    {
-        add => TechniqueFailed += value;
-        remove => TechniqueFailed -= value;
-    }
-
     static WaitForSeconds NextPatternDelay = new WaitForSeconds(0.3f);
 
     Coroutine showExample;
@@ -49,23 +31,17 @@ public partial class TechniquteQTE : MonoBehaviour
         buttons = parent.GetComponentsInChildren<Button>();
         canvasGroup = GetComponent<CanvasGroup>();
 
-        // Initialize();
-
-        TechniqueSucceeded += OnTechniqueEnded;
-        TechniqueFailed += OnTechniqueEnded;
-
         IsShow(false);
     }
 
     void OnDestroy()
     {
-        TechniqueSucceeded -= OnTechniqueEnded;
-        TechniqueFailed -= OnTechniqueEnded;
         ClearButtonHandlers();
     }
 
     void Initialize()
     {
+        durationSlider.RefreshSetSliderUI(0,1);
         canvasGroup.blocksRaycasts = false;      // プレイヤーの操作を無効にする
         ClearButtonHandlers();
         shuffle.Clear();
@@ -100,6 +76,9 @@ public partial class TechniquteQTE : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// ボタンのハンドラを消す処理
+    /// </summary>
     void ClearButtonHandlers()
     {
         foreach (var pair in buttonHandlers)
@@ -107,8 +86,14 @@ public partial class TechniquteQTE : MonoBehaviour
         buttonHandlers.Clear();
     }
 
+    /// <summary>
+    /// ボタンの順番を見せる演出
+    /// </summary>
     IEnumerator ShowExample()
     {
+        durationSlider.SetText("見本順");
+        OnShowExample?.Invoke(true);
+        yield return NextPatternDelay;
         // 順番に色を白くする
         for(int i = 0; i < shuffle.Count; i++)
         {
@@ -117,17 +102,14 @@ public partial class TechniquteQTE : MonoBehaviour
             shuffle[i].image.color = Color.gray;
         }
 
+        durationSlider.SetText("始め!");
+        yield return NextPatternDelay;
+
         canvasGroup.blocksRaycasts = true;
+        OnShowExample?.Invoke(false);
     }
 
-    void ResetSequence()
-    {
-        sequence.Clear();
-        IsShow(false);
-    }
-
-    void OnTechniqueEnded() => ResetSequence();
-
+    /// <summary>順番が正しいか確認</summary>
     bool CheckSequence()
     {
         // sequenceが 0 ~ 3 で順番通りなら成功
@@ -136,23 +118,44 @@ public partial class TechniquteQTE : MonoBehaviour
         return true;
     }
 
+    /// <summary>表示切替</summary>
     void IsShow(bool active)
     {
         canvasGroup.alpha = active ? 1 : 0;
         canvasGroup.blocksRaycasts = active;
     }
 
+    /// <summary>技開始</summary>
     public void StartTechnique()
     {
+        StopTechnique();
         IsShow(true);
         Initialize();
         showExample = StartCoroutine(ShowExample());
     }
 
+    /// <summary>技停止</summary>
     public void StopTechnique()
     {
-        if(showExample != null) StopCoroutine(showExample);
+        if (showExample != null)
+        {
+            StopCoroutine(showExample);
+            showExample = null;
+        }
+        sequence.Clear();
+        ClearButtonHandlers();
         IsShow(false);
+    }
+
+    /// <summary>
+    /// コマンド操作可能時間更新
+    /// </summary>
+    /// <param name="current">現在の時間</param>
+    /// <param name="max">最大時間</param>
+    public void OnControlDurationChanged(float current, float max)
+    {
+        durationSlider.RefreshSetSliderUI(current, max);
+        durationSlider.SetText(current.ToString("F1") + "s");
     }
 
 

@@ -10,13 +10,14 @@ public class BattleSession
 {
     public CombatantContext Self { get; }
     public CombatantContext Opponent { get; }
-    public CombatActionResolver Technique { get; } = new();
-    public CombatActionResolver ActionResolver => Technique;
+    public CombatActionResolver ActionResolver { get; } = new();
 
     public BattleSession(CombatantData self, CombatantData opp)
     {
         Self = new CombatantContext(CombatantSide.Self, self);
         Opponent = new CombatantContext(CombatantSide.Opponent, opp);
+        Self.Technique.TechniqueFailed += () => ActionResolver.OnTechniqueHit(Self);
+        Opponent.Technique.TechniqueFailed += () => ActionResolver.OnTechniqueHit(Opponent);
     }
 
     public CombatantContext Get(CombatantSide side) => side == CombatantSide.Self ? Self : Opponent;
@@ -32,7 +33,7 @@ public class BattleSession
             if (combatant.CurrentState != StateType.FingerStrike) return false;
             combatant.FingerStrike.Notify(false);
             combatant.TryTransitionTo(StateType.None);
-            Technique.OnFingerStrikeHit(combatant, Get(actor == CombatantSide.Self ? CombatantSide.Opponent : CombatantSide.Self));
+            ActionResolver.OnFingerStrikeHit(combatant, Get(actor == CombatantSide.Self ? CombatantSide.Opponent : CombatantSide.Self));
             return true;
         }
 
@@ -76,7 +77,7 @@ public class BattleSession
     /// </summary>
     /// <param name="action">行動</param>
     /// <returns>スタミナコスト</returns>
-    static float GetStaminaCost(StateType action)
+    public static float GetStaminaCost(StateType action)
     {
         switch (action)
         {

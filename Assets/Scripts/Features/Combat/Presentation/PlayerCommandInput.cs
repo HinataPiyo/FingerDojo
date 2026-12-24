@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor.Build;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,6 +24,7 @@ public class PlayerCommandInput : MonoBehaviour
 
     BattleSession battleSession;
     EventSubscriptionScope subscriptions;
+    Dictionary<StateType, Button> commands = new Dictionary<StateType, Button>();
 
     public void Bind(BattleSession root)
     {
@@ -41,6 +43,12 @@ public class PlayerCommandInput : MonoBehaviour
             h => battleSession.Self.StateChanged += h,
             h => battleSession.Self.StateChanged -= h,
             OnStateChanged);
+        
+        commands[StateType.FingerStrike] = btn_FingerStrike;
+        commands[StateType.Counter] = btn_Counter;
+        commands[StateType.Rest] = btn_Rest;
+        commands[StateType.Taunt] = btn_Taunt;
+        commands[StateType.Technique] = btn_Technique;
     }
 
     public void Unbind()
@@ -77,6 +85,18 @@ public class PlayerCommandInput : MonoBehaviour
     }
 
     public void SetButtonsInteractable(bool interactable) => btnCanvasGroup.interactable = interactable;
+
+    public void CheckCommandInteraction(float currentStamina)
+    {
+        foreach(var kv in commands)
+        {
+            if(kv.Key == StateType.Rest) continue;
+
+            float cost = BattleSession.GetStaminaCost(kv.Key);
+            if(currentStamina < cost) kv.Value.interactable = false;
+            else kv.Value.interactable = true;
+        }
+    }
 
     void OnDestroy() => Unbind();
 }

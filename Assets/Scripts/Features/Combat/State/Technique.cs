@@ -4,42 +4,98 @@ namespace CombatState
 
     public class Technique
     {
+        readonly float duration;
+        float remaining;
+        bool isActive;
+        public bool IsControlTechnique { get; private set;}
         public event Action TechniqueStarted;
+        public event Action TechniqueEnded;
         public event Action<int> MotionSelected;
         public event Action TechniqueSucceeded;
         public event Action TechniqueFailed;
+        public event Action<float, float> OnControlDurationChanged;
 
-        [Obsolete("Use TechniqueStarted instead.")]
-        public event Action TechniqueStart
+        public Technique()
         {
-            add => TechniqueStarted += value;
-            remove => TechniqueStarted -= value;
+            duration = CombatantData.ActiveTime.TechniqueControlDuration;
         }
 
-        [Obsolete("Use MotionSelected instead.")]
-        public event Action<int> MotionButtonClicked
+        /// <summary>
+        /// 技を操作可能にするかどうか
+        /// </summary>
+        /// <param name="active">操作可能にするか</param>
+        public void SetControlTechnique(bool active)
         {
-            add => MotionSelected += value;
-            remove => MotionSelected -= value;
+            IsControlTechnique = isActive && active;
+            if (IsControlTechnique) OnControlDurationChanged?.Invoke(remaining, duration);
         }
 
-        [Obsolete("Use TechniqueSucceeded instead.")]
-        public event Action TechniqueSuccess
+        /// <summary>
+        /// 技を開始する
+        /// </summary>
+        public void StartTechnique()
         {
-            add => TechniqueSucceeded += value;
-            remove => TechniqueSucceeded -= value;
+            if (isActive) return;
+            isActive = true;
+            IsControlTechnique = false;
+            remaining = duration;
+            TechniqueStarted?.Invoke();
         }
 
-        [Obsolete("Use TechniqueFailed instead.")]
-        public event Action TechniqueFail
+        /// <summary>
+        /// モーションを決定する（操作中のみ）
+        /// </summary>
+        /// <param name="i">選択したモーション</param>
+        public void DecidedMotion(int i)
         {
-            add => TechniqueFailed += value;
-            remove => TechniqueFailed -= value;
+            if (isActive && IsControlTechnique) MotionSelected?.Invoke(i);
         }
 
-        public void StartTechnique() => TechniqueStarted?.Invoke();
-        public void DecidedMotion(int i) => MotionSelected?.Invoke(i);
-        public void Success() => TechniqueSucceeded?.Invoke();
-        public void Fail() => TechniqueFailed?.Invoke();
+        /// <summary>
+        /// 技が成功したときに呼ぶ
+        /// </summary>
+        public void Success()
+        {
+            if (!EndTechnique()) return;
+            TechniqueSucceeded?.Invoke();
+        }
+
+        /// <summary>
+        /// 技が失敗したときに呼ぶ
+        /// </summary>
+        public void Fail()
+        {
+            if (!EndTechnique()) return;
+            TechniqueFailed?.Invoke();
+        }
+
+        /// <summary>
+        /// 技をキャンセルする
+        /// </summary>
+        public void Cancel() => EndTechnique();
+
+        /// <summary>
+        /// 技を終了する
+        /// </summary>
+        /// <returns>終了できたか</returns>
+        bool EndTechnique()
+        {
+            if (!isActive) return false;
+            isActive = false;
+            IsControlTechnique = false;
+            TechniqueEnded?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// 技のコマンドを押下できる時間
+        /// </summary>
+        public void UpdateControlDuration(float dt)
+        {
+            if (!isActive || !IsControlTechnique || dt <= 0f) return;
+            remaining = Math.Max(0f, remaining - dt);
+            OnControlDurationChanged?.Invoke(remaining, duration);
+            if (remaining <= 0f) Fail();
+        }
     }
 }

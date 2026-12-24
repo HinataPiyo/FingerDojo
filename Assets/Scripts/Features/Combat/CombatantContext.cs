@@ -66,8 +66,18 @@ public sealed class CombatantContext
         StateMachine = new CombatStateMachine(GetDuration, OnStateExpired);
 
         Break.OnBreakOut += PublishBreakOut;
+        Technique.TechniqueSucceeded += OnTechniqueSucceeded;
+        Technique.TechniqueFailed += OnTechniqueFailed;
+        StateMachine.StateChanged += OnStateChanged;
     }
 
+    void OnTechniqueSucceeded() => TryTransitionTo(StateType.TechniqueSuccess);
+    void OnTechniqueFailed() => TryTransitionTo(StateType.TechniqueFail);
+
+    void OnStateChanged(StateType previous, StateType current)
+    {
+        if (previous == StateType.Technique) Technique.Cancel();
+    }
 
     void PublishBreakOut(bool active)
     {
@@ -92,6 +102,11 @@ public sealed class CombatantContext
     {
         // Rest 状態の経過時間分だけ、CombatantStats の体力とスタミナを回復する。
         if (CurrentState == StateType.Rest) Stats.ApplyRest(dt);
+        if (Technique.IsControlTechnique && CurrentState == StateType.Technique)
+        {
+            Technique.UpdateControlDuration(dt);
+            if (CurrentState != StateType.Technique) return;
+        }
 
         if (StateMachine.Tick(dt)) return;
 

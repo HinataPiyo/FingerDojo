@@ -8,6 +8,9 @@ public class SliderController : MonoBehaviour
     [SerializeField] Slider frontSlider;
     [SerializeField] Slider beforSlider;
 
+    [Header("任意")]
+    [SerializeField] TextMeshProUGUI text;
+
     [SerializeField] float updateWaitTime = 1f;
     Coroutine cor;
 
@@ -58,5 +61,14 @@ public class SliderController : MonoBehaviour
 
             yield return null;
         }
+    }
+
+    /// <summary>
+    /// スライダーのテキスト更新
+    /// </summary>
+    public void SetText(string s) 
+    {
+        if(text == null) return;
+        text.text = s;
     }
 }

@@ -172,20 +172,18 @@ public class CombatantView : MonoBehaviour
     /// <summary>選択された技モーション番号をAnimatorへ設定する。</summary>
     void OnTechniqueMotionClicked(int motionIndex) => anim.SetInteger("Motion", motionIndex);
 
-    /// <summary>技成功アニメーションを開始し、成功状態への遷移を要求する。</summary>
+    /// <summary>技成功アニメーションを開始する。</summary>
     void OnTechniqueSucceeded()
     {
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("TechniqueSuccess");
-        context.TryTransitionTo(StateType.TechniqueSuccess);
     }
 
-    /// <summary>技失敗アニメーションを開始し、失敗状態への遷移を要求する。</summary>
+    /// <summary>技失敗アニメーションを開始する。</summary>
     void OnTechniqueFailed()
     {
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("TechniqueFail");
-        context.TryTransitionTo(StateType.TechniqueFail);
     }
 
     /// <summary>指撃状態の出入りだけをAnimatorへ反映する。</summary>
@@ -196,11 +194,6 @@ public class CombatantView : MonoBehaviour
         if (previous != StateType.FingerStrike && current != StateType.FingerStrike) return;
         anim.SetBool("FingerStrike", current == StateType.FingerStrike);
     }
-
-    /// <summary>このViewが所有する購読を解除し、キャラクター参照を破棄する。</summary>
-    [System.Obsolete("Use Bind(CombatantContext, CombatActionResolver) instead.")]
-    public void Bind(CombatantContext context, TechniqueController technique)
-        => Bind(context, (CombatActionResolver)technique);
 
     public void Unbind()
     {
