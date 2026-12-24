@@ -5,7 +5,8 @@ using UnityEngine.Events;
 public class CombatantView : MonoBehaviour
 {
     [SerializeField] Animator anim;
-    [SerializeField] HealthSlider healthSlider;
+    [SerializeField] SliderController healthSlider;
+    [SerializeField] SliderController staminaSlider;
 
     [Header("UI Callback")]
     [SerializeField] UnityEvent<Vector2, float> onApplyDamageUI;

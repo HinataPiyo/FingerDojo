@@ -3,9 +3,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class HealthSlider : MonoBehaviour
+public class SliderController : MonoBehaviour
 {
-    [SerializeField] Slider healthSlider;
+    [SerializeField] Slider frontSlider;
     [SerializeField] Slider beforSlider;
 
     [SerializeField] float updateWaitTime = 1f;
@@ -24,9 +24,9 @@ public class HealthSlider : MonoBehaviour
     /// </summary>
     public void HitSetHealthUI(float now, float max)
     {
-        beforHP = healthSlider.value;
+        beforHP = frontSlider.value;
         beforSlider.value = beforHP;
-        healthSlider.value = now / max;
+        frontSlider.value = now / max;
 
         if (cor != null)
         {
@@ -39,7 +39,7 @@ public class HealthSlider : MonoBehaviour
 
     public void RefreshSetHealthUI(float now, float max)
     {
-        healthSlider.value = now / max;
+        frontSlider.value = now / max;
     }
 
     /// <summary>
@@ -53,7 +53,7 @@ public class HealthSlider : MonoBehaviour
         while (elapsed > 0)
         {
             elapsed -= Time.deltaTime;
-            float val = Mathf.LerpUnclamped(healthSlider.value, beforHP, elapsed);
+            float val = Mathf.LerpUnclamped(frontSlider.value, beforHP, elapsed);
             beforSlider.value = val;
 
             yield return null;

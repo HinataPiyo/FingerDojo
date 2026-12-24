@@ -21,6 +21,15 @@ public sealed class CombatantData
         public static readonly float TechniqueSuccess = 0.5f;
         public static readonly float TechniqueFail = 0.5f;
     }
+
+    public static class StaminaCostByAction
+    {
+        public static readonly float FingerStrike = 5f;
+        public static readonly float Counter = 3f;
+        public static readonly float Break = 10f;
+        public static readonly float Taunt = 3f;
+        public static readonly float Technique = 5f;
+    }
     
     [Header("基本ステータス")]
     [SerializeField] int health = 100;

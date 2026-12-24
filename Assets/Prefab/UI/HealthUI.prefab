@@ -67,7 +67,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: -2589111578737915147, guid: b94630af24226dc41bdaf557e05d760d, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -75,7 +75,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 6.5
 --- !u!1 &964448368788500193
 GameObject:
   m_ObjectHideFlags: 0
@@ -88,7 +88,7 @@ GameObject:
   - component: {fileID: 4184150027238070018}
   - component: {fileID: 1269915704882756048}
   m_Layer: 5
-  m_Name: HealthIcon
+  m_Name: Icon
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -203,7 +203,7 @@ GameObject:
   - component: {fileID: 2620976237486791005}
   - component: {fileID: 8635870923217808511}
   m_Layer: 5
-  m_Name: HealthBeforSlider
+  m_Name: BeforSlider
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -277,7 +277,7 @@ MonoBehaviour:
   m_MinValue: 0
   m_MaxValue: 1
   m_WholeNumbers: 0
-  m_Value: 1
+  m_Value: 0.771
   m_OnValueChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -292,7 +292,7 @@ GameObject:
   - component: {fileID: 4326306921646028743}
   - component: {fileID: 4781326025613123681}
   m_Layer: 5
-  m_Name: HealthSlider
+  m_Name: FrontSlider
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -466,15 +466,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0.6750879, b: 1, a: 1}
+  m_Color: {r: 0.07876469, g: 0.17270617, b: 0.2830189, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 517630437678819495, guid: b94630af24226dc41bdaf557e05d760d, type: 3}
-  m_Type: 0
+  m_Sprite: {fileID: 21300000, guid: 0d34c1b4785b24c4cb8aa440aa97e6a0, type: 3}
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -482,7 +482,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 5.5
 --- !u!1 &8375276558587446653
 GameObject:
   m_ObjectHideFlags: 0
@@ -550,7 +550,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 517630437678819495, guid: b94630af24226dc41bdaf557e05d760d, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -558,7 +558,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 6.5
 --- !u!1 &8456067445343364517
 GameObject:
   m_ObjectHideFlags: 0
@@ -618,15 +618,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.6037736, g: 0.12162753, b: 0.088287644, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 517630437678819495, guid: b94630af24226dc41bdaf557e05d760d, type: 3}
-  m_Type: 0
+  m_Sprite: {fileID: 21300000, guid: 0d34c1b4785b24c4cb8aa440aa97e6a0, type: 3}
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -634,7 +634,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 6.5
 --- !u!1 &9048319215210844410
 GameObject:
   m_ObjectHideFlags: 0
@@ -686,8 +686,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 76ebe0a459f296642a1f06b7edd08547, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  breakCount_Text: {fileID: 0}
-  healthSlider: {fileID: 4781326025613123681}
+  frontSlider: {fileID: 4781326025613123681}
   beforSlider: {fileID: 8635870923217808511}
   updateWaitTime: 1
 --- !u!1 &9074410965899092100

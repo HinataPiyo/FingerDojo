@@ -11,12 +11,22 @@ public sealed class CombatStateMachine
     public StateType CurrentState { get; private set; } = StateType.None;
     public event Action<StateType, StateType> StateChanged;
 
+    /// <summary>
+    /// 状態管理
+    /// </summary>
+    /// <param name="durationFor">継続時間を返す関数</param>
+    /// <param name="onExpired">状態終了時の処理</param>
     public CombatStateMachine(Func<StateType, float> durationFor, Action<StateType> onExpired)
     {
         this.durationFor = durationFor;
         this.onExpired = onExpired;
     }
 
+    /// <summary>
+    /// 状態を変更しようとする
+    /// </summary>
+    /// <param name="next">次の状態</param>
+    /// <returns>変更できたか</returns>
     public bool TryTransitionTo(StateType next)
     {
         if (CurrentState == next) return false;
@@ -30,6 +40,11 @@ public sealed class CombatStateMachine
         return true;
     }
 
+    /// <summary>
+    /// 状態を進める
+    /// </summary>
+    /// <param name="deltaTime">経過時間</param>
+    /// <returns>状態が変化したか</returns>
     public bool Tick(float deltaTime)
     {
         if (CurrentState == StateType.None || duration <= 0f) return false;
