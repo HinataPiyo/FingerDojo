@@ -227,8 +227,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 4.25}
-  m_SizeDelta: {x: -17, y: -8.5}
+  m_AnchoredPosition: {x: 0, y: 2.5}
+  m_SizeDelta: {x: -10, y: -5}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &8635870923217808511
 MonoBehaviour:
@@ -688,6 +688,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   frontSlider: {fileID: 4781326025613123681}
   beforSlider: {fileID: 8635870923217808511}
+  text: {fileID: 0}
   updateWaitTime: 1
 --- !u!1 &9074410965899092100
 GameObject:

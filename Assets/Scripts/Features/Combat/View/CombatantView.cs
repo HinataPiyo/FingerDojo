@@ -7,6 +7,7 @@ public class CombatantView : MonoBehaviour
     [SerializeField] Animator anim;
     [SerializeField] SliderController healthSlider;
     [SerializeField] SliderController staminaSlider;
+    [SerializeField] SliderController techniqueSlider;
 
     [Header("UI Callback")]
     [SerializeField] float offsetRange = 1f;
@@ -93,12 +94,20 @@ public class CombatantView : MonoBehaviour
             h => context.Stats.DamageTaken += h,
             h => context.Stats.DamageTaken -= h,
             OnDamageTaken);
-        
+
+        // Stamina UI update
         staminaSlider.RefreshSetSliderUI(context.Stats.Stamina, context.Stats.MaxStamina);
         subscriptions.Subscribe<System.Action<float, float, float>>(
             h => context.Stats.StaminaChanged += h,
             h => context.Stats.StaminaChanged -= h,
             OnStaminaChanged);
+
+        // Technique UI update
+        OnTechniqueMultiplierChanged(context.Technique.Multiplier, context.Data.TechniqueMinMultiplier, context.Data.TechniqueMaxMultiplier);
+        subscriptions.Subscribe<System.Action<float, float, float>>(
+            h => context.Technique.TechniqueMultiplierChanged += h,
+            h => context.Technique.TechniqueMultiplierChanged -= h,
+            OnTechniqueMultiplierChanged);
 
         // Technique animation
         subscriptions.Subscribe<System.Action<int>>(
@@ -187,6 +196,13 @@ public class CombatantView : MonoBehaviour
     {
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("TechniqueFail");
+    }
+
+    /// <summary>技倍率の範囲、現在値、表示テキストを更新する。</summary>
+    void OnTechniqueMultiplierChanged(float val, float min, float max)
+    {
+        techniqueSlider.RefreshSetSliderUI(val, max, min);
+        techniqueSlider.SetText("x" + val.ToString("F2"));
     }
 
     /// <summary>指撃状態の出入りだけをAnimatorへ反映する。</summary>

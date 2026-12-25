@@ -1,6 +1,8 @@
 using UnityEngine;
 using System;
 using System.Collections;
+using CombatState;
+using System.Runtime.CompilerServices;
 
 public enum DamageKind { FingerStrike, Counter, Technique, InterruptedAttack }
 
@@ -14,7 +16,7 @@ public enum DamageKind { FingerStrike, Counter, Technique, InterruptedAttack }
 public partial class CombatActionResolver
 {
     [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
-    static WaitForSeconds TechniqueNextDamageDelay = new(0.1f);
+    static WaitForSeconds TechniqueNextDamageDelay = new(0.05f);
     /// <summary>指撃の命中時にカウンターを判定し、結果に応じたダメージを処理する。</summary>
     public void OnFingerStrikeHit(CombatantContext attacker, CombatantContext defender)
     {
@@ -55,8 +57,11 @@ public partial class CombatActionResolver
             if (i + 1 < count) yield return TechniqueNextDamageDelay;
         }
 
-        bool broken = defender.Break.BreakCountDown();
-        if (!broken) defender.TryTransitionTo(StateType.Hit);
+        attacker.Technique.ResetMultiplierByTaunt();
+
+        // 技成功時ブレイクは一旦行わないようにする
+        // bool broken = defender.Break.BreakCountDown();
+        // if (!broken) defender.TryTransitionTo(StateType.Hit);
     }
 
     /// <summary>技の入力ミス・時間切れによるブレイクカウントを処理する。</summary>
@@ -92,15 +97,16 @@ public sealed class CombatResolver
         if (kind == DamageKind.Counter)
         {
             // 反撃は元の攻撃者の攻撃力を基準とし、再度カウンター判定しない。
-            float counterDamage = Math.Max(0f, defender.Data.Power * CombatState.Counter.CounterDamageRatio);
+            float counterDamage = Math.Max(0f, defender.Data.Power * Counter.CounterDamageRatio);
             defender.Stats.ApplyDamage(counterDamage, kind);
             bool broken = defender.Break.BreakCountDown();
             if (!broken) defender.TryTransitionTo(StateType.Hit);
         }
         else if (kind == DamageKind.Technique)
         {
-            float finalAmount = Math.Max(0f, attacker.Data.Power);
-            defender.Stats.ApplyDamage(finalAmount * CombatState.Counter.CounterDamageRatio, kind);
+            float finalAmount = Math.Max(0f, attacker.Data.Power * attacker.Technique.Multiplier);
+            Debug.Log("Technique damage:" + finalAmount);
+            defender.Stats.ApplyDamage(finalAmount, kind);
 
             Debug.Log("Technique hit");
         }

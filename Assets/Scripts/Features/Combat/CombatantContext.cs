@@ -63,7 +63,7 @@ public sealed class CombatantContext
         Counter = new Counter();
         Break = new Break(Data.BreakCount);
         Taunt = new Taunt();
-        Technique = new Technique();
+        Technique = new Technique(Data.TechniqueMinMultiplier, Data.TechniqueMaxMultiplier, Data.TechniqueIncreasePerTaunt, Data.TauntDuration);
         StateMachine = new CombatStateMachine(GetDuration, OnStateExpired);
 
         Break.OnBreakOut += PublishBreakOut;
@@ -104,11 +104,17 @@ public sealed class CombatantContext
     {
         // Rest 状態の経過時間分だけ、CombatantStats の体力とスタミナを回復する。
         if (CurrentState == StateType.Rest) Stats.ApplyRest(dt);
+
+        // 技操作中の更新
         if (Technique.IsControlTechnique && CurrentState == StateType.Technique)
         {
+            // 技の残り時間を更新
             Technique.UpdateControlDuration(dt);
-            if (CurrentState != StateType.Technique) return;
+            if (CurrentState != StateType.Technique) return;        // 技終了時は抜ける
         }
+
+        if (CurrentState == StateType.Taunt)
+            Technique.IncreaseMultiplierByTaunt(Math.Min(dt, StateMachine.RemainingDuration));
 
         if (StateMachine.Tick(dt)) return;
 

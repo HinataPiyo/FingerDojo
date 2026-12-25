@@ -6,6 +6,10 @@ namespace CombatState
     {
         readonly float duration;
         float remaining;
+        public float Multiplier { get; private set; }
+        float minMultiplier;
+        float maxMultiplier;
+        readonly float increaseRatePerSecond;
         bool isActive;
         public bool IsControlTechnique { get; private set;}
         public event Action TechniqueStarted;
@@ -16,9 +20,19 @@ namespace CombatState
         public event Action<float, float> OnControlDurationChanged;
         public event Action TechniqueApplyDamage;
 
-        public Technique()
+        public event Action<float, float, float> TechniqueMultiplierChanged;
+
+        /// <summary>技倍率と、煽り1回分の上昇量・継続時間を設定する。</summary>
+        public Technique(float minMultiplier, float maxMultiplier, float increasePerTaunt, float tauntDuration)
         {
+            if (!(tauntDuration > 0f) || float.IsInfinity(tauntDuration))
+                throw new ArgumentOutOfRangeException(nameof(tauntDuration), "Taunt duration must be positive and finite.");
+
             duration = CombatantData.ActiveTime.TechniqueControlDuration;
+            Multiplier = minMultiplier;
+            this.minMultiplier = minMultiplier;
+            this.maxMultiplier = maxMultiplier;
+            increaseRatePerSecond = increasePerTaunt / tauntDuration;
         }
 
         /// <summary>
@@ -68,6 +82,7 @@ namespace CombatState
         {
             if (!EndTechnique()) return;
             TechniqueFailed?.Invoke();
+            ResetMultiplierByTaunt();
         }
 
         /// <summary>
@@ -100,5 +115,25 @@ namespace CombatState
         }
 
         public void NotifyApplyDamage() => TechniqueApplyDamage?.Invoke();
+
+    #region Tauntによる増加
+        public void ResetMultiplierByTaunt()
+        {
+            Multiplier = minMultiplier;
+            TechniqueMultiplierChanged?.Invoke(Multiplier, minMultiplier, maxMultiplier);
+        }
+
+        /// <summary>
+        /// 煽りの経過時間に比例して技倍率を増加させる。
+        /// </summary>
+        /// <param name="dt">煽りが継続した時間（秒）。</param>
+        public void IncreaseMultiplierByTaunt(float dt)
+        {
+            if (dt <= 0f) return;
+            Multiplier += increaseRatePerSecond * dt;
+            if (Multiplier > maxMultiplier) Multiplier = maxMultiplier;
+            TechniqueMultiplierChanged?.Invoke(Multiplier, minMultiplier, maxMultiplier);
+        }
+    #endregion
     }
 }

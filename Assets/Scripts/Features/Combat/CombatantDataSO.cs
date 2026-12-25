@@ -1,4 +1,7 @@
+using System;
+using UnityEditor.EditorTools;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 [CreateAssetMenu(fileName = "CombatantData", menuName = "CombatantData")]
 public class CombatantDataSO : ScriptableObject
@@ -52,12 +55,8 @@ public sealed class CombatantData
     public float RestDuration => rest_Duration;
 
     [Header("Taunt 初期値")]
-    [SerializeField, Tooltip("Taunt耐性")] int taunt_Resistance = 100;
     [SerializeField, Tooltip("Taunt時間")] float taunt_Duration = 1f;
-    [SerializeField, Tooltip("1度のTaunt量")] float taunt_Amount = 10f;
-    public float TauntResistance => taunt_Resistance;
     public float TauntDuration => taunt_Duration;
-    public float TauntAmount => taunt_Amount;
 
     [Header("Break 初期値")]
     [SerializeField] int breakCount = 2;
@@ -67,5 +66,12 @@ public sealed class CombatantData
 
     [Header("Technique 初期値")]
     [SerializeField, Tooltip("5連撃")] int technique_Count = 5;
+    [SerializeField] float technique_MaxMalutiplier = 1.25f;
+    [SerializeField] float technique_MinMultiplier = 0.1f;
+    [FormerlySerializedAs("technique_RatePerSecondByTaunt")]
+    [SerializeField, Tooltip("煽りを最後まで続けた場合の技倍率の上昇量。0.25なら倍率が0.25増加します。")] float technique_IncreasePerTaunt = 0.25f;
     public int TechniqueCount => technique_Count;
+    public float TechniqueIncreasePerTaunt => technique_IncreasePerTaunt;
+    public float TechniqueMaxMultiplier => technique_MaxMalutiplier;
+    public float TechniqueMinMultiplier => technique_MinMultiplier;
 }

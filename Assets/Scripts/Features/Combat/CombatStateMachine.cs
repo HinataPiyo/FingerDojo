@@ -9,6 +9,8 @@ public sealed class CombatStateMachine
     float duration;
 
     public StateType CurrentState { get; private set; } = StateType.None;
+    /// <summary>現在の状態が終了するまでの残り時間を返す。</summary>
+    public float RemainingDuration => Math.Max(0f, duration - elapsed);
     public event Action<StateType, StateType> StateChanged;
 
     /// <summary>
