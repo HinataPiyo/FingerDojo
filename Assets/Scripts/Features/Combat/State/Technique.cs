@@ -14,6 +14,7 @@ namespace CombatState
         public event Action TechniqueSucceeded;
         public event Action TechniqueFailed;
         public event Action<float, float> OnControlDurationChanged;
+        public event Action TechniqueApplyDamage;
 
         public Technique()
         {
@@ -97,5 +98,7 @@ namespace CombatState
             OnControlDurationChanged?.Invoke(remaining, duration);
             if (remaining <= 0f) Fail();
         }
+
+        public void NotifyApplyDamage() => TechniqueApplyDamage?.Invoke();
     }
 }

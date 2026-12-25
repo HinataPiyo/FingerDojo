@@ -1,6 +1,7 @@
 using UnityEngine;
 using CombatState;
 using System;
+using UnityEditor.Build;
 
 /// <summary>
 /// 試合ごとに 2つ（Self / Opponent）生成される
@@ -96,6 +97,7 @@ public sealed class CombatantContext
         else if (state == StateType.BreakOut) Break.ResetBreakCount();
         else if (state == StateType.Taunt) Taunt.StopTaunt();
         else if (state == StateType.Counter) Counter.CounterFail();
+        else if (state == StateType.TechniqueSuccess) Technique.NotifyApplyDamage();
     }
 
     public void Tick(float dt)
@@ -128,7 +130,7 @@ public sealed class CombatantContext
         public float RestStaminaRatePerSecond { get; }
 
         public event Action<float, float> HealthChanged; // (current, max)
-        public event Action<float> DamageTaken; // 実際に受けたダメージ量
+        public event Action<float, bool> DamageTaken; // 実際に受けたダメージ量
         public event Action<float, float, float> StaminaChanged; // (current, max)
 
         public CombatantStats(float maxHealth, float maxStamina, float restHealthRatePerSecond, float restStaminaRatePerSecond)
@@ -141,7 +143,7 @@ public sealed class CombatantContext
             RestStaminaRatePerSecond = restStaminaRatePerSecond;
         }
 
-        public void ApplyDamage(float amount)
+        public void ApplyDamage(float amount, DamageKind kind)
         {
             if (amount <= 0f || Health <= 0f) return;
             float previousHealth = Health;
@@ -150,7 +152,9 @@ public sealed class CombatantContext
             if (actualDamage <= 0f) return;
 
             HealthChanged?.Invoke(Health, MaxHealth);
-            DamageTaken?.Invoke(actualDamage);
+            
+            bool isRandomPosition = kind == DamageKind.Technique;
+            DamageTaken?.Invoke(actualDamage, isRandomPosition);
         }
 
         public void ApplyDecreaseStamina(float amount)

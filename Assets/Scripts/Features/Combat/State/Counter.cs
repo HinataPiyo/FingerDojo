@@ -1,6 +1,3 @@
-using System.Data;
-using UnityEngine;
-
 namespace CombatState
 {
     public class Counter

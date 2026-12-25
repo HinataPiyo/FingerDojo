@@ -9,6 +9,7 @@ public class CombatantView : MonoBehaviour
     [SerializeField] SliderController staminaSlider;
 
     [Header("UI Callback")]
+    [SerializeField] float offsetRange = 1f;
     [SerializeField] UnityEvent<Vector2, float> onApplyDamageUI;
 
     [Header("Rest Effect")]
@@ -88,7 +89,7 @@ public class CombatantView : MonoBehaviour
             h => context.Stats.HealthChanged += h,
             h => context.Stats.HealthChanged -= h,
             OnHealthChanged);
-        subscriptions.Subscribe<System.Action<float>>(
+        subscriptions.Subscribe<System.Action<float, bool>>(
             h => context.Stats.DamageTaken += h,
             h => context.Stats.DamageTaken -= h,
             OnDamageTaken);
@@ -159,9 +160,11 @@ public class CombatantView : MonoBehaviour
     }
 
     /// <summary>被弾時だけダメージ表示と被弾アニメーションを実行する。</summary>
-    void OnDamageTaken(float amount)
+    void OnDamageTaken(float amount, bool isRandomPos)
     {
-        onApplyDamageUI?.Invoke(transform.position, amount);
+        Vector2 pos = transform.position;
+        if (isRandomPos) pos += Random.insideUnitCircle * offsetRange;
+        onApplyDamageUI?.Invoke(pos, amount);
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("Hit");
     }

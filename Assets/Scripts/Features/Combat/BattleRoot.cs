@@ -1,4 +1,6 @@
 using UnityEngine.InputSystem;
+using System;
+using System.Collections;
 
 public enum CombatantSide { Self, Opponent }
 public enum StateType { None = -1, Hit, FingerStrike, Counter,  CounterSuccess, BreakOut, Rest, Taunt, Technique, TechniqueSuccess, TechniqueFail }
@@ -12,12 +14,17 @@ public class BattleSession
     public CombatantContext Opponent { get; }
     public CombatActionResolver ActionResolver { get; } = new();
 
-    public BattleSession(CombatantData self, CombatantData opp)
+    /// <summary>戦闘データと連撃コルーチンの実行先を設定する。</summary>
+    public BattleSession(CombatantData self, CombatantData opp, Action<IEnumerator> startCoroutine)
     {
+        if (startCoroutine == null) throw new ArgumentNullException(nameof(startCoroutine));
+
         Self = new CombatantContext(CombatantSide.Self, self);
         Opponent = new CombatantContext(CombatantSide.Opponent, opp);
-        Self.Technique.TechniqueFailed += () => ActionResolver.OnTechniqueHit(Self);
-        Opponent.Technique.TechniqueFailed += () => ActionResolver.OnTechniqueHit(Opponent);
+        Self.Technique.TechniqueApplyDamage += () => startCoroutine(ActionResolver.OnTechniqueHit(Self, Opponent));
+        Self.Technique.TechniqueFailed += () => ActionResolver.OnTechniqueMiss(Self);
+        Opponent.Technique.TechniqueApplyDamage += () => startCoroutine(ActionResolver.OnTechniqueHit(Opponent, Self));
+        Opponent.Technique.TechniqueFailed += () => ActionResolver.OnTechniqueMiss(Opponent);
     }
 
     public CombatantContext Get(CombatantSide side) => side == CombatantSide.Self ? Self : Opponent;

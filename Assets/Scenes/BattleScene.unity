@@ -2814,6 +2814,7 @@ MonoBehaviour:
   anim: {fileID: 254627911}
   healthSlider: {fileID: 1112884971}
   staminaSlider: {fileID: 2067982050}
+  offsetRange: 1
   onApplyDamageUI:
     m_PersistentCalls:
       m_Calls:
@@ -3158,7 +3159,7 @@ MonoBehaviour:
   m_MinValue: 0
   m_MaxValue: 1
   m_WholeNumbers: 0
-  m_Value: 0.404
+  m_Value: 0.521
   m_OnValueChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -4224,6 +4225,7 @@ MonoBehaviour:
   anim: {fileID: 130995170}
   healthSlider: {fileID: 1587052829}
   staminaSlider: {fileID: 1368896724}
+  offsetRange: 1
   onApplyDamageUI:
     m_PersistentCalls:
       m_Calls:

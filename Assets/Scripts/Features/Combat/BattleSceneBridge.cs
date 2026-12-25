@@ -43,7 +43,7 @@ public sealed class BattleSceneBridge : MonoBehaviour
     void StartNewMatch()
     {
         // 新しいMatchのRootを生成
-        battleSession = new BattleSession(selfData.Data, opponentData.Data);
+        battleSession = new BattleSession(selfData.Data, opponentData.Data, routine => StartCoroutine(routine));
     }
 
     /// <summary>セッション、QTE、入力、表示間のイベントを登録する。</summary>

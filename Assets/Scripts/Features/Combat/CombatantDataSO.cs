@@ -64,4 +64,8 @@ public sealed class CombatantData
     [SerializeField] float breakDuration = 3f;
     public int BreakCount => breakCount;
     public float BreakDuration => breakDuration;
+
+    [Header("Technique 初期値")]
+    [SerializeField, Tooltip("5連撃")] int technique_Count = 5;
+    public int TechniqueCount => technique_Count;
 }
