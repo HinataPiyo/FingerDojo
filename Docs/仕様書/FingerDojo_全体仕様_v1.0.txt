@@ -1,4 +1,5 @@
 FingerDojo
+【履歴資料】Technique・煽り率・Breakに関する旧ルールを含みます。現行のTechnique合意仕様は `Docs/仕様書/FingerDojo_変更仕様_02.txt`、現在の資料間整理は `Docs/00_資料ガイド.md`〜`Docs/04_敵設計.md` を参照してください。本書と変更仕様02が異なる場合、本書の記述は旧案です。
 ゲーム企画・戦闘システム統合仕様書
 Version 1.0-draft
 作成日：2026-12-20

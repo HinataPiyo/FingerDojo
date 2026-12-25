@@ -114,7 +114,8 @@ public sealed class CombatResolver
         {
             float finalAmount = Math.Max(0f, attacker.Data.Power);
             defender.Stats.ApplyDamage(finalAmount, kind);
-            defender.TryTransitionTo(StateType.Hit);
+            if(defender.CurrentState != StateType.Technique)
+                defender.TryTransitionTo(StateType.Hit);
         }
 
         Debug.Log($"<color=red>{kind}</color>");

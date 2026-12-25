@@ -77,7 +77,8 @@ public sealed class CombatantContext
 
     void OnStateChanged(StateType previous, StateType current)
     {
-        if (previous == StateType.Technique) Technique.Cancel();
+        // 一旦、攻撃を受けても中断しない
+        // if (previous == StateType.Technique) Technique.Cancel();
     }
 
     void PublishBreakOut(bool active)
