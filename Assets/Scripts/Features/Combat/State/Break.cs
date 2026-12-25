@@ -32,6 +32,7 @@ namespace CombatState
         /// </summary>
         public bool BreakCountDown()
         {
+            if (BreakCount <= 0) return true;
             BreakCount--;
             BreakCount = Mathf.Max(0, BreakCount);
             OnBreakCountChanged?.Invoke(BreakCount);

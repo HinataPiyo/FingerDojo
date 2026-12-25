@@ -2587,6 +2587,12 @@ MonoBehaviour:
   selfData: {fileID: 11400000, guid: a2b42a42290690242a1a4d2ba4542eed, type: 2}
   opponentView: {fileID: 898412110}
   opponentData: {fileID: 11400000, guid: 9914559633edb454d9e776cb6b03e303, type: 2}
+  difficultyProfiles:
+  - {fileID: 11400000, guid: b5550000000000000000000000000004, type: 2}
+  - {fileID: 11400000, guid: b5550000000000000000000000000005, type: 2}
+  - {fileID: 11400000, guid: b5550000000000000000000000000006, type: 2}
+  - {fileID: 11400000, guid: b5550000000000000000000000000007, type: 2}
+  - {fileID: 11400000, guid: b5550000000000000000000000000008, type: 2}
 --- !u!1 &719475808
 GameObject:
   m_ObjectHideFlags: 0

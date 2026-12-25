@@ -4,12 +4,24 @@ namespace CombatState
     {
         float duration;
         float elapsed;
+        bool isResting;
         public Rest(float d) => duration = d;
 
         public event System.Action<bool> OnRestChanged;
 
-        public void StartRest() => OnRestChanged?.Invoke(true);
-        public void StopRest() => OnRestChanged?.Invoke(false);
+        public void StartRest()
+        {
+            if (isResting) return;
+            isResting = true;
+            OnRestChanged?.Invoke(true);
+        }
+
+        public void StopRest()
+        {
+            if (!isResting) return;
+            isResting = false;
+            OnRestChanged?.Invoke(false);
+        }
 
         public bool IsResting(float dt)
         {

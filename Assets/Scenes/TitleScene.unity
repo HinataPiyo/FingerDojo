@@ -578,7 +578,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7794460740261458667, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Interactable
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7794460740261458667, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Colors.m_DisabledColor.a
@@ -716,7 +716,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7794460740261458667, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Interactable
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7794460740261458667, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Colors.m_DisabledColor.a
@@ -854,7 +854,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7794460740261458667, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Interactable
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7794460740261458667, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Colors.m_DisabledColor.a
@@ -2301,7 +2301,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7794460740261458667, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Interactable
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7794460740261458667, guid: 6ac5a00782d78d6408bf538b0eae99b9, type: 3}
       propertyPath: m_Colors.m_DisabledColor.a

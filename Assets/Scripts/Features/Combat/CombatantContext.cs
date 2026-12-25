@@ -27,6 +27,8 @@ public sealed class CombatantContext
 
     public CombatStateMachine StateMachine { get; }
     public StateType CurrentState => StateMachine.CurrentState;
+    public bool CounterRetaliationActive { get; set; }
+    public float StaminaCostMultiplier { get; }
 
     public event Action<StateType, StateType> StateChanged
     {
@@ -35,6 +37,7 @@ public sealed class CombatantContext
     }
 
     public bool TryTransitionTo(StateType state) => StateMachine.TryTransitionTo(state);
+    public bool TryTransitionTo(StateType state, float durationOverride) => StateMachine.TryTransitionTo(state, durationOverride);
 
     float GetDuration(StateType command)
     {
@@ -52,13 +55,15 @@ public sealed class CombatantContext
         }
     }
 
-    public CombatantContext(CombatantSide side, CombatantData data)
+    public CombatantContext(CombatantSide side, CombatantData data, float staminaMaximumMultiplier = 1f, float restMultiplier = 1f, float staminaCostMultiplier = 1f, float restHealthMultiplier = 1f)
     {
         Side = side;
         Data = data;
+        StaminaCostMultiplier = Math.Max(0f, staminaCostMultiplier);
 
         FingerStrike = new FingerStrike(Data.Power);
-        Stats = new CombatantStats(Data.Health, Data.Stamina, Data.RestHealthRatePerSecond, Data.RestStaminaRatePerSecond);
+        Stats = new CombatantStats(Data.Health, Data.Stamina * Math.Max(0f, staminaMaximumMultiplier), Data.RestHealthRatePerSecond * Math.Max(0f, restHealthMultiplier), Data.RestStaminaRatePerSecond * Math.Max(0f, restMultiplier));
+        Stats.DamageTaken += OnDamageTaken;
         Rest = new Rest(Data.RestDuration);
         Counter = new Counter();
         Break = new Break(Data.BreakCount);
@@ -72,13 +77,31 @@ public sealed class CombatantContext
         StateMachine.StateChanged += OnStateChanged;
     }
 
-    void OnTechniqueSucceeded() => TryTransitionTo(StateType.TechniqueSuccess);
+    void OnTechniqueSucceeded()
+    {
+        if (TryTransitionTo(StateType.TechniqueSuccess))
+        {
+            Technique.NotifyApplyDamage();
+        }
+    }
     void OnTechniqueFailed() => TryTransitionTo(StateType.TechniqueFail);
 
     void OnStateChanged(StateType previous, StateType current)
     {
+        // Rest を時間満了以外の理由で離れた場合も、View 側の Rest 表示を解除する。
+        // 被弾による Hit 遷移では Rest の満了処理が実行されなくなるため、状態遷移時に終了通知する。
+        if (previous == StateType.Rest && current != StateType.Rest)
+            Rest.StopRest();
+
         // 一旦、攻撃を受けても中断しない
         // if (previous == StateType.Technique) Technique.Cancel();
+    }
+
+    void OnDamageTaken(float amount, bool isRandomPosition)
+    {
+        // Technique 系など、Hit 状態へ遷移しないダメージでも Rest 表示を終了する。
+        if (CurrentState == StateType.Rest)
+            Rest.StopRest();
     }
 
     void PublishBreakOut(bool active)
@@ -86,7 +109,7 @@ public sealed class CombatantContext
         // ブレイク成立時に定義済みコストを消費してから BreakOut 状態へ移行する。
         if (active)
         {
-            Stats.ApplyDecreaseStamina(CombatantData.StaminaCostByAction.Break);
+            Stats.ApplyDecreaseStamina(CombatantData.StaminaCostByAction.Break * StaminaCostMultiplier);
             TryTransitionTo(StateType.BreakOut);
         }
         else TryTransitionTo(StateType.None);
@@ -94,15 +117,14 @@ public sealed class CombatantContext
 
     void OnStateExpired(StateType state)
     {
-        if (state == StateType.Rest) Rest.StopRest();
-        else if (state == StateType.BreakOut) Break.ResetBreakCount();
+        if (state == StateType.BreakOut) Break.ResetBreakCount();
         else if (state == StateType.Taunt) Taunt.StopTaunt();
         else if (state == StateType.Counter) Counter.CounterFail();
-        else if (state == StateType.TechniqueSuccess) Technique.NotifyApplyDamage();
     }
 
     public void Tick(float dt)
     {
+        if (Stats.Health <= 0f) return;
         // Rest 状態の経過時間分だけ、CombatantStats の体力とスタミナを回復する。
         if (CurrentState == StateType.Rest) Stats.ApplyRest(dt);
 

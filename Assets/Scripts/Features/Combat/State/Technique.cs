@@ -11,6 +11,8 @@ namespace CombatState
         float maxMultiplier;
         readonly float increaseRatePerSecond;
         bool isActive;
+        public bool CounterWindowOpen { get; private set; }
+        public bool AttackSequenceActive { get; private set; }
         public bool IsControlTechnique { get; private set;}
         public event Action TechniqueStarted;
         public event Action TechniqueEnded;
@@ -52,6 +54,8 @@ namespace CombatState
         {
             if (isActive) return;
             isActive = true;
+            CounterWindowOpen = false;
+            AttackSequenceActive = false;
             IsControlTechnique = false;
             remaining = duration;
             TechniqueStarted?.Invoke();
@@ -80,6 +84,8 @@ namespace CombatState
         /// </summary>
         public void Fail()
         {
+            CounterWindowOpen = false;
+            AttackSequenceActive = false;
             if (!EndTechnique()) return;
             TechniqueFailed?.Invoke();
             ResetMultiplierByTaunt();
@@ -88,7 +94,7 @@ namespace CombatState
         /// <summary>
         /// 技をキャンセルする
         /// </summary>
-        public void Cancel() => EndTechnique();
+        public void Cancel() { CounterWindowOpen = false; AttackSequenceActive = false; EndTechnique(); }
 
         /// <summary>
         /// 技を終了する
@@ -114,7 +120,16 @@ namespace CombatState
             if (remaining <= 0f) Fail();
         }
 
-        public void NotifyApplyDamage() => TechniqueApplyDamage?.Invoke();
+        public void NotifyApplyDamage()
+        {
+            if (AttackSequenceActive) return;
+            AttackSequenceActive = true;
+            CounterWindowOpen = false;
+            TechniqueApplyDamage?.Invoke();
+        }
+        public void CompleteAttackSequence() { AttackSequenceActive = false; CounterWindowOpen = false; }
+        public void OpenCounterWindow() { if (AttackSequenceActive) CounterWindowOpen = true; }
+        public void CloseCounterWindow() => CounterWindowOpen = false;
 
     #region Tauntによる増加
         public void ResetMultiplierByTaunt()

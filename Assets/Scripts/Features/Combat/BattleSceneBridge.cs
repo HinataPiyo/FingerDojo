@@ -1,5 +1,8 @@
 using UnityEngine;
 using System;
+using FingerDojo.EnemyAI.Core;
+using FingerDojo.EnemyAI.Data;
+using FingerDojo.EnemyAI.Presentation;
 
 /// <summary>
 /// BattleScene上のデータ、入力、QTE、表示を試合セッションへ接続する。
@@ -18,6 +21,13 @@ public sealed class BattleSceneBridge : MonoBehaviour
     [Header("Opponent")]
     [SerializeField] CombatantView opponentView = null!;
     [SerializeField] CombatantDataSO opponentData = null!;
+    [SerializeField] EnemyAIDifficultySO[] difficultyProfiles = Array.Empty<EnemyAIDifficultySO>();
+
+    OpponentAIService opponentAI;
+    float attackTelegraphRemaining;
+    bool opponentAttackPending;
+    bool opponentTechniqueResolving;
+    int attackHitsRemaining;
 
     BattleSession battleSession;
     EventSubscriptionScope subscriptions;
@@ -43,7 +53,13 @@ public sealed class BattleSceneBridge : MonoBehaviour
     void StartNewMatch()
     {
         // 新しいMatchのRootを生成
-        battleSession = new BattleSession(selfData.Data, opponentData.Data, routine => StartCoroutine(routine));
+        int difficultyIndex = Mathf.Clamp((int)EnemyDifficultySelection.Selected, 0, 4);
+        DifficultyRules rules = difficultyProfiles != null && difficultyProfiles.Length > difficultyIndex && difficultyProfiles[difficultyIndex] != null
+            ? difficultyProfiles[difficultyIndex].CreateRules()
+            : EnemyAIDifficultySO.CreateDefault(EnemyDifficultySelection.Selected);
+        battleSession = new BattleSession(selfData.Data, opponentData.Data, routine => StartCoroutine(routine),
+            rules.StaminaMaxMultiplier, rules.RestMultiplier, rules.StaminaCostMultiplier, rules.RestHealthMultiplier);
+        opponentAI = new OpponentAIService(rules, Environment.TickCount);
     }
 
     /// <summary>セッション、QTE、入力、表示間のイベントを登録する。</summary>
@@ -51,6 +67,23 @@ public sealed class BattleSceneBridge : MonoBehaviour
     {
         UnbindSession();
         subscriptions = new EventSubscriptionScope();
+
+        subscriptions.Subscribe<Action<StateType, StateType>>(
+            h => battleSession.Self.StateChanged += h,
+            h => battleSession.Self.StateChanged -= h,
+            OnSelfStateChanged);
+        subscriptions.Subscribe<Action<StateType, StateType>>(
+            h => battleSession.Opponent.StateChanged += h,
+            h => battleSession.Opponent.StateChanged -= h,
+            OnOpponentStateChanged);
+        subscriptions.Subscribe<Action<float, float>>(
+            h => battleSession.Self.Stats.HealthChanged += h,
+            h => battleSession.Self.Stats.HealthChanged -= h,
+            OnHealthChanged);
+        subscriptions.Subscribe<Action<float, float>>(
+            h => battleSession.Opponent.Stats.HealthChanged += h,
+            h => battleSession.Opponent.Stats.HealthChanged -= h,
+            OnHealthChanged);
 
         subscriptions.Subscribe<Action<bool>>(
             h => battleSession.Self.FingerStrike.OnFingerStrike += h,
@@ -118,7 +151,12 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// <summary>指撃QTEの判定確定を受け、指撃の終了要求を試合へ送る。</summary>
     /// <param name="grade">QTEが確定した評価。現在の戦闘処理では評価を使用しない。</param>
     void OnFingerStrikeTimingDecided(FingerStrikeQTE.TimingGrade grade)
-        => battleSession.RequestAction(CombatantSide.Self, StateType.FingerStrike, false);
+    {
+        if (battleSession.IsMatchEnded) return;
+        if (opponentAI != null && opponentAI.ShouldCounterPlayerAttack())
+            battleSession.RequestAction(CombatantSide.Opponent, StateType.Counter);
+        battleSession.RequestAction(CombatantSide.Self, StateType.FingerStrike, false);
+    }
 
     /// <summary>戦闘モデルからの技開始通知を技QTEへ伝える。</summary>
     void OnTechniqueStarted() => qte_Technique.StartTechnique();
@@ -132,10 +170,10 @@ public sealed class BattleSceneBridge : MonoBehaviour
         => battleSession.Self.Technique.DecidedMotion(motionIndex);
 
     /// <summary>技QTEの成功判定を戦闘モデルへ通知する。</summary>
-    void OnTechniqueQteSucceeded() => battleSession.Self.Technique.Success();
+    void OnTechniqueQteSucceeded() { if (!battleSession.IsMatchEnded) battleSession.Self.Technique.Success(); }
 
     /// <summary>技QTEの失敗判定を戦闘モデルへ通知する。</summary>
-    void OnTechniqueQteFailed() => battleSession.Self.Technique.Fail();
+    void OnTechniqueQteFailed() { if (!battleSession.IsMatchEnded) battleSession.Self.Technique.Fail(); }
 
     /// <summary> 技の例示表示中かどうか </summary>
     /// <param name="show">順番を表示中かどうか</param>
@@ -150,9 +188,79 @@ public sealed class BattleSceneBridge : MonoBehaviour
     void CheckCommandInteraction(float now, float max, float amount)
         => playerCommandInput.CheckCommandInteraction(now);
 
+    void OnHealthChanged(float current, float max)
+    {
+        if (current > 0f) return;
+        qte_Technique?.StopTechnique();
+        if (qte_FingerStrike != null) qte_FingerStrike.gameObject.SetActive(false);
+    }
+
     /// <summary>毎フレーム、試合セッションの状態更新を行う。</summary>
     void Update()
     {
         battleSession.Tick(Time.deltaTime);
+        TickOpponentAI(Time.deltaTime);
+    }
+
+    void OnSelfStateChanged(StateType previous, StateType current)
+    {
+        if (current == StateType.FingerStrike && previous != StateType.FingerStrike) opponentAI?.RecordPlayerAttack();
+        if (current == StateType.Taunt && previous != StateType.Taunt) opponentAI?.AddTauntThreat();
+    }
+
+    void OnOpponentStateChanged(StateType previous, StateType current)
+    {
+        if (current != StateType.FingerStrike) opponentAttackPending = false;
+        if (current != StateType.Technique) opponentTechniqueResolving = false;
+    }
+
+    void TickOpponentAI(float dt)
+    {
+        if (battleSession == null || opponentAI == null) return;
+        if (battleSession.IsMatchEnded) return;
+        opponentAI.Tick(dt);
+        var opponent = battleSession.Opponent;
+        var self = battleSession.Self;
+
+        if (opponentAttackPending)
+        {
+            attackTelegraphRemaining -= dt;
+            if (attackTelegraphRemaining <= 0f && opponent.CurrentState == StateType.FingerStrike)
+            {
+                opponentAttackPending = false;
+                if (battleSession.RequestAction(CombatantSide.Opponent, StateType.FingerStrike, false))
+                {
+                    attackHitsRemaining--;
+                    if (attackHitsRemaining > 0 && opponent.Stats.Health > 0f && opponent.CurrentState == StateType.None && battleSession.RequestAction(CombatantSide.Opponent, StateType.FingerStrike))
+                    { opponentAttackPending = true; attackTelegraphRemaining = opponentAI.Rules.Telegraph; }
+                }
+            }
+            return;
+        }
+
+        bool canAct = opponent.CurrentState == StateType.None || opponent.CurrentState == StateType.Hit;
+        var observation = new OpponentObservation(dt, opponent.Stats.Stamina, opponent.Stats.MaxStamina,
+            self.Stats.Stamina, canAct, self.CurrentState == StateType.Taunt,
+            self.CurrentState == StateType.Technique, self.CurrentState == StateType.FingerStrike);
+        OpponentIntent intent = opponentAI.Decide(observation);
+        StateType action;
+        switch (intent)
+        {
+            case OpponentIntent.Attack:
+                if (battleSession.RequestAction(CombatantSide.Opponent, StateType.FingerStrike))
+                { attackHitsRemaining = opponentAI.RollDoubleAttack() ? 2 : 1; opponentAttackPending = true; attackTelegraphRemaining = opponentAI.Rules.Telegraph; }
+                break;
+            case OpponentIntent.Counter: action = StateType.Counter; battleSession.RequestAction(CombatantSide.Opponent, action); break;
+            case OpponentIntent.Rest: battleSession.RequestAction(CombatantSide.Opponent, StateType.Rest); break;
+            case OpponentIntent.Taunt: battleSession.RequestAction(CombatantSide.Opponent, StateType.Taunt); break;
+            case OpponentIntent.Technique:
+                if (!opponentTechniqueResolving && battleSession.RequestAction(CombatantSide.Opponent, StateType.Technique))
+                {
+                    opponentTechniqueResolving = true;
+                    if (opponentAI.RollTechnique()) opponent.Technique.Success();
+                    else opponent.Technique.Fail();
+                }
+                break;
+        }
     }
 }

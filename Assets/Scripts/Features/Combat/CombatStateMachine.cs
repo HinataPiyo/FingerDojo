@@ -30,6 +30,9 @@ public sealed class CombatStateMachine
     /// <param name="next">次の状態</param>
     /// <returns>変更できたか</returns>
     public bool TryTransitionTo(StateType next)
+        => TryTransitionTo(next, durationFor(next));
+
+    public bool TryTransitionTo(StateType next, float durationOverride)
     {
         if (CurrentState == next) return false;
         if (CurrentState == StateType.BreakOut && next == StateType.Hit) return false;
@@ -37,7 +40,7 @@ public sealed class CombatStateMachine
         StateType previous = CurrentState;
         CurrentState = next;
         elapsed = 0f;
-        duration = durationFor(next);
+        duration = Math.Max(0f, durationOverride);
         StateChanged?.Invoke(previous, next);
         return true;
     }

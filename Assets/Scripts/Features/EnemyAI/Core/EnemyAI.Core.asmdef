@@ -1,0 +1,14 @@
+{
+  "name": "EnemyAI.Core",
+  "rootNamespace": "FingerDojo.EnemyAI.Core",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

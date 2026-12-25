@@ -4,7 +4,7 @@ using System.Collections;
 using CombatState;
 using System.Runtime.CompilerServices;
 
-public enum DamageKind { FingerStrike, Counter, Technique, InterruptedAttack }
+public enum DamageKind { FingerStrike, Counter, CounterTechnique, Technique, InterruptedAttack }
 
 /// <summary>
 /// 試合ごとに一つ生成
@@ -17,6 +17,21 @@ public partial class CombatActionResolver
 {
     [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
     static WaitForSeconds TechniqueNextDamageDelay = new(0.05f);
+
+    /// <summary>成功演出を0.5秒見せてから、初段直前のCounter受付を経てTechnique連撃を解決する。</summary>
+    public IEnumerator OnTechniqueSuccessSequence(CombatantContext attacker, CombatantContext defender)
+    {
+        float counterWindow = CombatantData.ActiveTime.Counter;
+        float successAnimation = CombatantData.ActiveTime.TechniqueSuccess;
+        float animationLead = Math.Max(0f, successAnimation - counterWindow);
+
+        if (animationLead > 0f) yield return new WaitForSeconds(animationLead);
+        attacker.Technique.OpenCounterWindow();
+        if (counterWindow > 0f) yield return new WaitForSeconds(counterWindow);
+        attacker.Technique.CloseCounterWindow();
+        yield return OnTechniqueHit(attacker, defender);
+    }
+
     /// <summary>指撃の命中時にカウンターを判定し、結果に応じたダメージを処理する。</summary>
     public void OnFingerStrikeHit(CombatantContext attacker, CombatantContext defender)
     {
@@ -52,12 +67,37 @@ public partial class CombatActionResolver
 
         for (int i = 0; i < count; i++)
         {
+            if (attacker.Stats.Health <= 0f || defender.Stats.Health <= 0f) break;
+            // Counter can only catch the first Technique hit. Counter retaliation is direct damage,
+            // so it never enters this branch and cannot be countered in return.
+            if (i == 0 && defender.CurrentState == StateType.Counter)
+            {
+                attacker.CounterRetaliationActive = true;
+                defender.CounterRetaliationActive = true;
+                defender.Counter.CounterSuccess();
+                attacker.Break.BreakCountDown();
+                float originalSingleHit = Math.Max(0f, attacker.Data.Power * attacker.Technique.Multiplier);
+                float retaliationHit = originalSingleHit * 0.1f;
+                for (int counterHit = 0; counterHit < 5; counterHit++)
+                {
+                    if (attacker.Stats.Health <= 0f || defender.Stats.Health <= 0f) break;
+                    CameraShake.Instance.ShakeFingerStrike();
+                    attacker.Stats.ApplyDamage(retaliationHit, DamageKind.CounterTechnique);
+                    if (counterHit < 4) yield return TechniqueNextDamageDelay;
+                }
+                attacker.Technique.ResetMultiplierByTaunt();
+                attacker.Technique.CompleteAttackSequence();
+                attacker.CounterRetaliationActive = false;
+                defender.CounterRetaliationActive = false;
+                yield break;
+            }
             CameraShake.Instance.ShakeFingerStrike();
             resolver.ApplyDamage();
             if (i + 1 < count) yield return TechniqueNextDamageDelay;
         }
 
         attacker.Technique.ResetMultiplierByTaunt();
+        attacker.Technique.CompleteAttackSequence();
 
         // 技成功時ブレイクは一旦行わないようにする
         // bool broken = defender.Break.BreakCountDown();
@@ -101,6 +141,11 @@ public sealed class CombatResolver
             defender.Stats.ApplyDamage(counterDamage, kind);
             bool broken = defender.Break.BreakCountDown();
             if (!broken) defender.TryTransitionTo(StateType.Hit);
+        }
+        else if (kind == DamageKind.CounterTechnique)
+        {
+            float finalAmount = Math.Max(0f, attacker.Data.Power * attacker.Technique.Multiplier * 0.1f);
+            defender.Stats.ApplyDamage(finalAmount, kind);
         }
         else if (kind == DamageKind.Technique)
         {

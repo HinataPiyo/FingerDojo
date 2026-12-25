@@ -1,0 +1,1143 @@
+================================================================================
+FingerDojo 敵NPC実装 意図・経緯・接続関係・確認フロー
+================================================================================
+文書ID: 06_敵NPC実装意図・確認フロー
+対象: Unityプロジェクト FingerDojo
+作成目的: 敵NPCの今回実装について、なぜこの構成・挙動にしたか、何が接続済みか、
+          何が未検証・未決定かを、利用者・企画・実装担当が同じ順序で確認できるようにする。
+状態: 実装内容の記録。Unity Editorでのコンパイル／Play Mode／ビルドを実施した証明ではない。
+更新方針: 実装、利用者回答、検証結果、数値変更があった場合は、本書の該当項目と
+          02〜05の関連記述を同じ変更単位で見直す。
+
+--------------------------------------------------------------------------------
+0. 読み方と結論
+--------------------------------------------------------------------------------
+本書は次の区分を使う。
+
+[確認済み事実]
+  現在のC#、Scene、ScriptableObject、または会話中の明示回答で確認できる内容。
+[合意済み]
+  利用者が明示的に回答したゲームルール。
+[今回実装]
+  現在のソース、Scene、設定Assetに書き込まれている内容。
+[暫定初期値]
+  動作を成立させるため今回設定した値。勝率・試合時間で検証していない。
+[未実装／未検証]
+  設計に書かれていてもコードやSceneで動作確認できていない内容。
+[要判断]
+  仕様がまだ決まっていない、または現在の実装結果を利用者がレビューする必要がある内容。
+
+最初に確認してほしい重要点:
+  1. 敵AIの判断はEnemyAI Coreに分け、既存Combat型を参照せず、BattleSceneBridgeが接続する。
+  2. 難易度ボタンの保存IDを読み、五つのProfileからルールを選ぶ。ボタンの表示順から難易度を推測しない。
+  3. Enemy TechniqueはQTEなし。四つの成功確率判定を順に行い、最初の失敗で中止する。
+  4. Technique成功後の初撃は即時。Counterの持続は通常の0.3秒。延長なし。
+  5. CounterされたTechniqueは通常5連撃を中止し、元の通常一段ダメージの半分を合計とする
+     Counter反撃五段を返す。反撃中はCounter不可。
+  6. HP 0後にSession・AI・連撃・QTEを止める処理は入っているが、GameManagerのGameClear/
+     GameOver、WinPanel/LosePanelへ接続する勝敗表示は未接続。
+  7. AI数値は初期案。Unity Editorでコンパイル・再生しておらず、難易度バランス未確認。
+
+--------------------------------------------------------------------------------
+1. 作業の背景と目的
+--------------------------------------------------------------------------------
+添付された「FingerDojo_敵NPC作成指示書.txt」は、事前に企画・仕様・技術資料と実行基盤を
+確認し、敵AI設計と実装の接続を整理する作業指示として扱った。添付書面内の記述は
+成果物に必要な観点・作業指示であり、それだけでゲームルールの利用者承認を意味しない。
+
+ゲームルールの確定には、利用者から会話で得た回答と変更仕様02の明示仕様を用いる。
+具体的な回答と今回の反映位置は「2. 利用者回答・決定ログ」に記す。回答がない数値は
+確定仕様へ格上げせず、暫定値または未決事項として扱う。
+
+今回の目的:
+  - 敵NPCを新しいFeatures/Combat系だけで実行する。
+  - Enemy AI判断をCombatの状態・体力・スタミナ・Resolverから分離する。
+  - TitleSceneの五段階難易度選択を実際のBattleScene/Profileへ接続する。
+  - 敵Attack、Counter、Rest、Taunt、Techniqueを既存の共通戦闘行動要求へ流す。
+  - Technique初撃CounterとBreakCount、KO停止を共通Combat側に実装する。
+  - 実装された範囲と未完成箇所を明確にし、利用者の確認後にプレイテストへ進める。
+
+作業中の基本姿勢:
+  - 敵専用のダメージ解決や敵専用スタミナ資源を作らない。
+  - AIは「いつ何を要求するか」を決め、受理・Cost・状態・ダメージは共通Combatへ渡す。
+  - QTE、Animator、Scene参照をAI Coreへ持ち込まない。
+  - 既存の未決仕様は、AI実装の都合で勝手に確定しない。
+  - エディタ上の動作を確認していないものは「動作確認済み」と記載しない。
+
+--------------------------------------------------------------------------------
+2. 利用者回答・決定ログ
+--------------------------------------------------------------------------------
+以下は利用者の明示回答。暫定値と区別し、本書・コード・以後の判断で優先する。
+
+D-01 実行基盤
+  回答: 新しく作った実行基盤を活用する。
+  反映: BattleSceneBridgeが既存のBattleSessionを介してOpponent AIを動かす。
+        旧EnemyDecisionController等は新AIの実行経路として呼ばない。
+
+D-02 Counterの通常候補範囲
+  回答: Hardまでは通常行動候補。Master以降は反応専用。
+  反映: Hardだけ通常の重み候補へCounterを加える。Master/Transcendentの通常抽選には
+        Counterを入れず、攻撃結果時の反応Counterと反復適応で判定する。
+  読み替え: 「Hardまで」と「Hard以降」の境界が重なるため、利用者はHardを両方に含める
+            方針を明示確認した。実装はHard通常候補あり、Master以上は通常候補なし。
+
+D-03 敵スタミナ
+  回答: 敵にスタミナを導入する。行動費用・回復を難易度別に変え、デフォルト値に対する
+        パーセント倍率で設定する。0.5はデフォルトの50%。
+  反映: EnemyAIDifficultySOに最大スタミナ倍率、行動コスト倍率、Rest中スタミナ回復倍率、
+        Rest中HP回復倍率を持たせる。HP回復とスタミナ回復は別々に設定する。
+  制限: プレイヤーの値には適用しない。最大HP、Power、Rest時間に難易度倍率は適用しない。
+
+D-04 難易度の意図
+  回答: Easyは未経験者も勝てるチュートリアル。Normalはゲームを理解し始めた人向け。
+        HardはNormalより難しい。Masterはプレイヤー行動により確実に反応。Transcendentは
+        さらに完璧な対処をする。
+  反映: Easy長い判断間隔/予兆、Normal標準、Hard高い反応率と通常Counter候補、
+        Master反復入力への確実な反応、Transcendent反復適応＋二段攻撃抽選。
+  更新: 目標試合時間は1〜3分、各難易度10試合で評価する方針が提示された。
+  要確認: 勝利回数3/8/15/25/50は10試合中の勝利数として成立しないため、勝率基準は未確定。
+
+D-05 難易度役割の詳細
+  回答: Easyは予兆を読み学ぶ、Normalは標準テンポ、Hardは行動選択への反応、
+        Masterは反復への適応、Transcendentは複合行動への対処。
+  反映: 04_敵設計と05_敵NPCロジック詳細設計の役割に合わせる。
+  留意: Masterの反復検知とTranscendentの二段攻撃は現行コードに単純化した初期実装であり、
+        完成度・公平性を確認した意味ではない。
+
+D-06 Player Tauntの敵への影響
+  回答: プレイヤーTauntは自身のTechniqueGaugeを上げるだけでなく、敵の攻撃意欲も上げる。
+  反映: SelfのStateChangedでTaunt状態への初回遷移を受け、AI threatを一度加算する。
+        threatはOpponentDecisionEngine内でAttackの選択重みへ加算する。
+  暫定: 一回+15、上限100、AI判断ごとに毎秒3減衰。難易度差なし。プレイテスト前の仮値。
+
+D-07 Enemy Technique
+  回答: 敵もプレイヤーと同じTechniqueGauge規則を使う。敵用QTEは出さず、モーション別
+        成功確率で成功/失敗を判断する。別の予兆・成功条件は設けない。
+  反映: Enemy側のTechnique.StartTechnique後、OpponentAIServiceが4回の確率判定を行う。
+        QTE UIへEnemy Techniqueイベントを購読させない。既存Technique.Success/Fail経路を使う。
+
+D-08 Enemy Techniqueの連続判定
+  回答: 4判定のうち1つでも失敗したらその時点で残りを中止。
+  反映: EnemyTechniqueSequence.RollFourは失敗判定後にreturn falseし、後続抽選を行わない。
+
+D-09 Counter境界
+  回答: HardはCounter通常候補、Master以上は反応専用でよい。
+  反映: D-02と同じ。ProfileのCounterAsNormalActionはHardのみtrue。
+
+D-10 Technique初撃のCounter窓
+  回答: 初撃を見逃した後にCounterは実行できない。
+  反映: CombatActionResolverはTechnique連撃のi == 0でだけCounter状態を確認。
+        一段目の解決後はAttackSequenceActiveになり、追加Counter要求をBattleSessionで拒否。
+
+D-11 Counter反撃中のCounter
+  回答: 反撃5連撃中はCounter不可。CounterのCounterを認めない。
+  反映: CounterRetaliationActiveを攻撃側・防御側双方で立て、Session要求を遮断。
+        Counter反撃は直接DamageKind.CounterTechniqueで適用し、OnFingerStrikeHitなどの再Counter
+        分岐に通さない。
+
+D-12 反撃ダメージ
+  回答: 反撃5段の合計を、元Techniqueの1段分の0.5倍とする。
+  反映: 元の通常Technique一段ダメージをPower × Technique.Multiplierとし、反撃一段を
+        その10%にする。5段合計は50%。通常Technique一段の計算粒度自体は別途未確定。
+
+D-13 Enemy Techniqueモーション成功率
+  回答: Easy〜Transcendentの各モーション率を0.92 / 0.95 / 0.97 / 0.985 / 0.995で進める。
+  反映: 難易度SOの既定値として4回すべてに同じ難易度率を使う。
+  解釈: 4回の抽選は独立。全成功率は率の4乗。内訳は「7.3. 敵Technique率」を参照。
+
+D-14 初撃までのCounter受付時間
+  回答: Technique初撃を即時に行う。Counter反応時間は通常0.3秒で、その間に初撃が来れば
+        Counter成功。Counter延長は不要。
+  反映: Technique.SuccessからTechniqueApplyDamageまでの旧0.5秒待ちを外し、成功時に
+        初撃処理を直ちに開始する。Counter状態の通常有効時間0.3秒は変更しない。
+  留意: TechniqueSuccess状態のAnimator/状態寿命0.5秒は別に残る。初撃Damageの待ち時間とは
+        異なる。画面演出上の順序はUnity Editorで確認が必要。
+
+D-15 敵の行動可能・中断・終局
+  回答: 敵が行動できる条件は基本プレイヤーと同じ。中断や終局の条件もプレイヤーと同じ。
+  反映: 敵は別の行動可否/Cost/Damage規則を持たず、BattleSession.RequestActionと共通Context/Resolverを使う。
+  制限: 現行CombatStateMachine自体が全状態の遷移行列を厳密に実装していない。敵を共通入口へ接続した
+        ことと、Player/Opponent双方の全行動・割込み条件が完全に対称になったことは同義ではない。
+        この共通行動表はP1で要整備。
+
+D-16 Core / Presentationの分離範囲
+  回答: asmdefの既存Combat範囲は最適な形を選ぶ。
+  採用: EnemyAI.Core / Data / Presentationだけにasmdefを設け、既存CombatとBattleSceneBridgeは
+        Assembly-CSharpに残す。BattleSceneBridgeを接続Adapterとし、AI asmdefからAssembly-CSharpの
+        型を参照しない。既存Combat全体の移動は今回含めない。
+  意図: 既存CombatにUnityEditor参照などがあるため、Combat全体を今まとめてasmdef化するより、
+        AIの純粋C#境界を先に作る方が移行リスクが小さい。
+
+--------------------------------------------------------------------------------
+3. 添付指示書とゲーム仕様の扱い
+--------------------------------------------------------------------------------
+添付指示書の依頼内容は、この成果物と実装の作業チェックリストとして扱う。
+添付指示書に記載された例示クラス名や旧設計名は、実在コード名と一致しない場合がある。
+設計判断では実在コードを照合し、例示名を実クラスとして断定しない。
+
+実コード上の主要な名称:
+  - BattleRootという型はなく、BattleRoot.cs内にBattleSessionがある。
+  - TechniqueControllerという型はなく、CombatState.Techniqueが状態を持つ。
+  - 敵AIの正式な入口は新規OpponentAIServiceとBattleSceneBridge。
+  - 共通処理はBattleSession、CombatantContext、CombatActionResolver、CombatResolver。
+  - Scene接続とQTE/ViewはBattleSceneBridge、CombatantView、PlayerCommandInput。
+
+ルールの優先順位:
+  1. 利用者が会話で明示した最新回答。変更仕様02に後から決めた内容を上書きする。
+  2. 変更仕様02に明示された未変更項目。
+  3. 現在の実コード/Scene/Assetが実際にすること。これは合意仕様ではなく現行挙動の根拠。
+  4. 添付敵NPC作成指示書。作業範囲・必要成果物・確認視点を指定する。
+  5. 01〜05の説明。コードと異なる場合は事実と合意を別々に記録し、矛盾を放置しない。
+
+変更仕様02で未決のまま残る項目:
+  - 通常TechniqueのPower×倍率が各段の値か5段合計か。
+  - Technique開始時Costの正式タイミングと失敗/中断時返還。
+  - 成功/失敗/Counter後にTechnique倍率を維持するかリセットするか。
+  - RestでTechnique倍率に変化があるか。
+  - スタミナ0時の専用Break、Break復帰時スタミナ。
+  - HP 0後にGameClear/GameOverと勝敗Panelへ入る正式な接続。
+これらは本実装内の既存動作をそのまま採用した箇所がある。採用した現行挙動と、確定ルールは同じ意味ではない。
+
+--------------------------------------------------------------------------------
+4. 今回の変更一覧と理由
+--------------------------------------------------------------------------------
+4.1 EnemyAI層の新設
+
+追加:
+  Assets/Scripts/Features/EnemyAI/Core/EnemyAI.Core.asmdef
+  Assets/Scripts/Features/EnemyAI/Core/OpponentAI.cs
+  Assets/Scripts/Features/EnemyAI/Data/EnemyAI.Data.asmdef
+  Assets/Scripts/Features/EnemyAI/Data/EnemyAIDifficulty.cs
+  Assets/Scripts/Features/EnemyAI/Presentation/EnemyAI.Presentation.asmdef
+  Assets/Scripts/Features/EnemyAI/Presentation/OpponentAIService.cs
+
+理由:
+  EnemyAI CoreがUnityEngineやCombatantContextへ直接依存すると、敵の判断ルールがSceneや
+  Combat実装に結合する。CoreではObservation、Intent、DifficultyRules、乱数、判定器だけを扱う。
+  DataはScriptableObjectをCore設定へ変換し、PresentationはCoreの型を生成・実行する薄いService。
+  CombatとAIを結ぶScene AdapterはAssembly-CSharp内のBattleSceneBridgeに置く。
+
+採用依存:
+  EnemyAI.Core          : Unity参照なし。Combat参照なし。
+  EnemyAI.Data          : EnemyAI.CoreとUnityEngineに依存。
+  EnemyAI.Presentation  : EnemyAI.Core / EnemyAI.Dataに依存。Combat型なし。
+  Assembly-CSharp       : 既存Combat、Scene、AI各Assemblyをまとめる。
+  既存Combat全体        : asmdef移行していない。Editor APIを使う既存コードとの整合を保つため。
+  FingerDojo.slnx        : AI.Core / AI.Data / AI.Presentation各csprojが載っている。
+
+意図:
+  AI層からBattleSessionの実行・状態変更・Unityオブジェクトを触らせず、BridgeがActionIntentを
+  Session要求へ変換する。ダメージ量、Break、Counter成功、KOはAIの難易度ルールに埋めない。
+
+実装との差分:
+  添付指示書と05にはIOpponentAI、個別Observation/Intentクラス、EnemyAIProfileSO等の分割案がある。
+  現行では複数のCore型をOpponentAI.csにまとめ、IOpponentAIとEnemyAIProfileSOは未作成。
+  これは現行コード事実。将来分割する場合は責務を保ったまま段階的にファイルを分ける。
+
+4.2 難易度選択とProfile接続
+
+変更:
+  - DifficultyButtonに保存済みdifficulty.difficultyIdを読む構造を追加。
+  - TitleからBattleSceneを読み込む際にEnemyDifficultySelection.Selectedを静的に渡す。
+  - BattleSceneBridgeがDifficulty Profile配列からSelectedのindexでProfileを選ぶ。
+  - BattleScene.unityにEasy〜Transcendentの5つのScriptableObjectを配列順に設定。
+  - TitleSceneの既存DifficultyButtonは4つがInteractable=falseだったため、5つとも有効化。
+  - BattleSceneには難易度Profile配列を直列化している。
+
+重要なScene事実:
+  - Sceneのボタン階層の順番は難易度ID順ではない。
+  - UI上のdifficultyIdは0=Easy、1=Normal、2=Hard、3=Master、4=Transcendent。
+  - 実装はTransform.GetSiblingIndexから選ばない。保存IDを使用する。
+  - DifficultyDataに保持するtag/profileSOは既存Prefab直列化フィールドとの互換用。
+    現行のDifficultyButtonはtag/profileSOを判断に使わない。
+  - 実際に用いるEnemyAI難易度AssetはBattleSceneのdifficultyProfiles配列。
+
+理由:
+  ボタンの子順序から難易度を推測すると、Sceneで並べ替えた時に難易度とProfileがずれる。
+  保存されたdifficultyIdを使い、Profile配列の順を0〜4で固定する。
+
+4.3 共通Combat変更
+
+BattleRoot.cs / BattleSession:
+  - OpponentへのSpace/B/Vデバッグ入力を削除。
+  - IsMatchEndedをSelf/Opponent HPから導出し、終局後のRequestActionとTickを拒否。
+  - Opponent向けスタミナ費用倍率を要求受付に適用。
+  - OpponentのCombatantContext生成時に最大Stamina、Rest回復、Cost倍率を渡す。
+  - Counter要求を反撃5段中に拒否。
+  - Technique AttackSequenceActiveが立ち、Counter窓が閉じた後は追加Counter要求を拒否。
+
+CombatantContext / CombatStateMachine:
+  - Opponentの最大スタミナを倍率適用後に作成。
+  - OpponentのスタミナRest回復率へRestMultiplierを適用。
+  - OpponentのHP Rest回復率はRestHealthMultiplierを独立して適用。
+  - 敵の通常CostとBreakCostへStaminaCostMultiplierを適用。
+  - Technique成功時にTechniqueSuccessへ移行し、成功連撃イベントをその場で通知する。
+  - Combatant HPが0以下ならContext.Tickで回復/状態進行を行わない。
+  - Counter延長用の一時duration overrideは今回の最終仕様では使わない。
+  - CombatStateMachineにはdurationOverride overloadが残っている。現Counter処理では使用していない。
+
+Technique / Break:
+  - TechniqueにCounterWindowOpen、AttackSequenceActiveの状態を追加。
+  - NotifyApplyDamageを一回だけ受け付け、初撃後の受付状態を閉じる。
+  - BreakCountDownは既に0以下ならイベントを再発行しない。
+  - Self / OpponentのCombatantData asset BreakCountを2から3へ変更。
+
+CombatActionResolver:
+  - Techniqueの最初のダメージ段の前にCounter状態を一度だけ確認。
+  - 成立時は通常連撃を止め、Counter成功、発動者BreakCount減少、CounterTechnique五段を処理。
+  - CounterTechniqueは元のTechniqueの各段へ再Counter判定する通常指撃処理に通さない。
+  - 通常連撃は一段目即時、以後0.05秒間隔で最大5段。
+  - HP 0を確認して後続段を停止する。
+
+注意:
+  CombatStateMachine.TryTransitionToはBreakOut→Hitのみを制限し、全状態の許可行列ではない。
+  RequestActionも全状態の共通規則を完成させたものではない。敵AIのCanActチェックだけで
+  プレイヤー入力や全ての競合に対する状態安全性を保証したわけではない。
+
+4.4 BattleSceneBridge変更
+
+役割:
+  - ScriptableObjectと難易度選択からBattleSession/OpponentAIServiceを作る。
+  - Titleボタンの選択値を読み、DifficultyRulesを選ぶ。
+  - BattleSession.Tick後にEnemyAIServiceを評価し、IntentをOpponentのRequestActionへ変換する。
+  - Self/OpponentのStateChanged、HealthChanged、QTE結果、StatsイベントをBind/Unbindする。
+  - Opponent FingerStrikeの予兆時間を計り、命中時にRequestAction(... FingerStrike, false)を送る。
+  - Player FingerStrikeのQTE結果確定直前に敵のReactive Counter抽選を行う。
+  - Enemy Techniqueには敵側QTEを結線せず、確率判定結果からTechnique.Success/Failを呼ぶ。
+  - HP 0でTechnique/FingerStrike QTE表示を停止する。
+
+理由:
+  AIを別MonoBehaviour.Updateで動かすとSessionと二重Tickになり、フレーム順の揺れが起きる。
+  既存のBridgeがScene/View/QTE/CombatのComposition Rootとして働くため、AI要求もそこへ集約する。
+
+4.5 Documents / assets
+
+  - Difficulty_Easy.asset ... Difficulty_Transcendent.assetを追加。
+  - TitleSceneの5つのボタンの保存IDが0〜4の全段階を表すことを確認。
+  - BattleSceneのdifficultyProfiles配列に5つのProfile assetを割当。
+  - Self/Opponent assetのbreakCountを3へ統一。
+  - 04/05に実装済み範囲、初期値、未検証事項を追記。
+  - 02/03には旧い「AI未接続」「asmdef未導入」「反撃値未決」等の記述が残る。
+    詳細は「11. 資料間整合性と修正候補」。本書だけで他資料が更新済みとはしない。
+
+--------------------------------------------------------------------------------
+5. アーキテクチャと接続
+--------------------------------------------------------------------------------
+5.1 依存図
+
+TitleScene
+  DifficultyButton
+    ├─ 保存済み DifficultyData.difficultyId を読む
+    ├─ EnemyDifficultySelection.Selected を設定
+    └─ SceneManager.LoadScene("BattleScene")
+                    │ static enum
+                    ▼
+BattleScene / BattleSceneBridge.Awake
+    ├─ difficultyProfiles[Selected] またはCreateDefault
+    ├─ EnemyAIDifficultySO.CreateRules()
+    ├─ new BattleSession(selfData, opponentData, coroutineRunner,
+    │                    staminaMaxMultiplier, restMultiplier, staminaCostMultiplier)
+    └─ new OpponentAIService(rules, Environment.TickCount)
+                    │
+BattleSceneBridge.OnEnable / BindSession
+    ├─ Self/Opponent StateChanged
+    ├─ Self/Opponent HealthChanged
+    ├─ Self FingerStrike / Technique QTE
+    ├─ PlayerCommandInput.Bind(session)
+    ├─ Self CombatantView.Bind(context, resolver)
+    └─ Opponent CombatantView.Bind(context, resolver)
+                    │
+BattleSceneBridge.Update
+    ├─ BattleSession.Tick(deltaTime)
+    │    ├─ Self.Tick
+    │    ├─ Opponent.Tick
+    │    └─ HP 0ならContext更新を停止
+    └─ TickOpponentAI(deltaTime)
+         ├─ MatchEndedなら停止
+         ├─ OpponentAIService.Tick(patternWindow)
+         ├─ pending Attackの予兆時間があれば命中要求
+         ├─ OpponentObservationを作成
+         ├─ OpponentAIService.Decide(observation)
+         └─ IntentをBattleSession.RequestAction(Opponent, ...)
+                    │
+                    ▼
+BattleSession / CombatantContext / CombatActionResolver
+    ├─ 行動可否・Cost・State・Stats
+    ├─ FingerStrike/Counter
+    ├─ Technique/CounterTechnique
+    ├─ BreakCount
+    └─ HealthChanged / DamageTaken / StateChanged
+                    │
+                    ▼
+CombatantView / QTE UI / BattleSceneBridge
+    └─ Health 0時QTE停止。ただしGameManager勝敗Panel連動は未接続
+
+5.2 層の責務と境界
+
+EnemyAI.Core:
+  - EnemyDifficulty、OpponentIntent、OpponentObservation、DifficultyRules
+  - IRandomSource、SystemRandomSource
+  - PlayerPatternTracker
+  - EnemyTechniqueSequence
+  - OpponentDecisionEngine
+  - Unity、Scene、UI、CombatantContextを参照しない。
+  - 現在はOpponentAI.cs一ファイルに複数型を定義。
+
+EnemyAI.Data:
+  - EnemyAIDifficultySOでInspector設定を保持する。
+  - CreateRulesでInspector値をClampし、DifficultyRulesに変換する。
+  - CreateDefaultで難易度別既定のThinkDelay、Telegraph、Technique率、Reactive Counter率を返す。
+  - EnemyDifficultySelection.SelectedにTitleから選んだ難易度を保持する。
+  - 個体別EnemyAIProfileSOは未作成。
+
+EnemyAI.Presentation:
+  - OpponentAIServiceでDecisionEngine、TechniqueSequence、PatternTrackerを組み立てる。
+  - Decide、Tick、RecordPlayerAttack、AddTauntThreat、RollTechnique、
+    RollDoubleAttack、ShouldCounterPlayerAttackを提供する。
+  - Unity MonoBehaviourやCombat型は持たない。Scene接続はBridge側。
+
+Assembly-CSharp / BattleSceneBridge:
+  - AI/Combat/Sceneの境界をつなぐ。
+  - AI自身にDamageやStateを直接設定させず、RequestActionを経由する。
+  - PlayerのQTE結果時だけCounter反応を命中処理前に差し込む。
+  - SubscribeとDisposeはEventSubscriptionScopeで管理する。
+
+Combat:
+  - BattleSessionはSelf/OpponentのContextとResolverを所有。
+  - CombatantContextは個別Stats/State/Break/Counter/Techniqueを所有。
+  - CombatActionResolver/CombatResolverはDamage、Counter、Technique段を解決する。
+  - 難易度重みやAIの行動候補は参照しない。
+
+5.3 どこまでが現時点で保証されるか
+  AIが出したIntentが必ず受理されるわけではない。RequestActionが最終拒否できる。
+  受理された後の全状態遷移は、Session内に完全な許可テーブルがあるわけではない。
+  通常行動の同フレーム競合はすべてActionSequenceIdで保護されるわけではない。
+  連撃はAttackSequenceActive等のboolとCoroutineで保護し、汎用SequenceIdは未実装。
+  Event queueによる全イベントの順序制御は未実装。
+
+--------------------------------------------------------------------------------
+6. 主要フロー
+--------------------------------------------------------------------------------
+6.1 難易度選択から対戦開始
+
+1. TitleSceneで難易度ボタンを押す。
+2. DifficultyButtonは保存済みdifficulty.difficultyIdを0〜4にClamp。
+3. EnemyDifficultySelection.Selectedへenumを設定。
+4. BattleSceneをロードする。
+5. BattleSceneBridge.AwakeからStartNewMatch。
+6. difficultyProfiles配列の同番号を選び、DifficultyRulesを作る。
+7. Self/OpponentのCombatantDataと敵倍率をBattleSessionへ渡す。
+8. AIServiceにルールとEnvironment.TickCount seedを渡す。
+9. OnEnableでQTE/View/入力/状態/体力イベントをBindする。
+
+確認点:
+  - Titleの表示順とIDの並びは別物。保存ID 0〜4を使うこと。
+  - Profile配列の順がEasy, Normal, Hard, Master, Transcendentであること。
+  - 直接BattleSceneを起動した場合の既定難易度はNormal。
+  - 再戦やシーン再入場で静的Selectedが残るか、初期値が必要かは確認する。
+  - Bridgeの配列がInspectorでnullのときCreateDefaultへfallbackする。
+
+6.2 通常敵判断
+
+毎Frame:
+  1. BattleSession.Tick(deltaTime)で両Contextを更新。
+  2. どちらかのHPが0ならSession.TickもAI Tickも止める。
+  3. PlayerPatternTrackerの時間窓を進める。
+  4. OpponentのAttack予兆が進行中ならAI再抽選しない。
+  5. CanActはOpponent.CurrentStateがNoneまたはHitの場合のみtrue。
+  6. OpponentObservationを作成。
+  7. OpponentDecisionEngine.Decide。
+  8. Intentを共通RequestActionへ一度送る。拒否ならAI側の副作用でCostを引かない。
+
+優先:
+  - PlayerIsUsingTechniqueかつOpponentが行動可能ならAttack Intentを優先。
+  - 決定時間に達していなければNone。
+  - Staminaが5×StaminaCostMultiplier未満ならRestを強制選択。
+  - それ以外はAttack/Rest/Taunt/Techniqueを重み抽選。
+  - HardだけCounterを通常候補へ固定Weight 5で追加。
+  - AttackWeightは70+Threat、Rest20、Taunt5、Technique5が共通初期重み。
+  - 候補0件ならRestへfallback。
+
+留意:
+  - Technique候補のCost適格性を抽選前に個別判定する実装ではない。
+  - Rest強制の基準は通常指撃Cost相当の一つの閾値で、各ActionごとのCost表とは同じではない。
+  - 通常の重み抽選Intentが不足Staminaで拒否された場合、次の判断待ちまで再要求しない。
+  - ただしPlayer Technique優先Attackは判断待ちを通らず、Cost不足でも毎Frame再要求しうる。
+  - すべての状態に対する共通ActionEligibility表は未実装。
+
+6.3 敵通常Attack
+
+1. Attack Intent。
+2. RequestAction(Opponent, FingerStrike)。
+3. 受理ならCostを払い、Opponent.CurrentStateをFingerStrikeにする。
+4. OpponentViewが共通FingerStrikeイベント/Stateを受ける。
+5. BridgeはProfileのTelegraph秒を待つ。敵にPlayer向け指撃QTEを表示しない。
+6. 予兆後にRequestAction(Opponent, FingerStrike, active:false)。
+7. SessionがFingerStrike hitをCombatActionResolverへ流す。
+8. 防御側Counter状態なら通常Counter。なければ通常ダメージ。
+9. Hit/KO/Breakは共通Combat経路。
+
+6.4 Player通常Attackへの敵Counter反応
+
+1. Player FingerStrike開始StateをPatternTrackerへ記録。
+2. Player FingerStrikeQTEのTimingDecided callbackが来る。
+3. IsMatchEndedであればここで中止。
+4. ShouldCounterPlayerAttackで反応Counterを抽選。
+5. Master/Transcendentかつ直近4秒で3回以上のPlayer Attackなら必ずCounterを試みる。
+6. それ以外はProfile ReactiveCounterChanceで抽選。
+7. Counter要求をOpponentへ先に送り、受理されたら敵Counter状態を開始・Costを消費。
+8. 続けてSelf FingerStrike active:falseを要求。
+9. Hit resolverはdefenderがCounter状態なら初撃通常DamageをCounter処理へ置換。
+10. Counter時間0.3秒を使用。QTE開始時ではなく命中直前に発動するため、短い有効時間と同期。
+
+注意:
+  - Counter要求が状態/Cost/MatchEndedにより拒否されることはある。反応確率100%を
+    「常にCounterが成立する」と読み替えない。
+  - Master/Transcendentの反復成立後も、同じ命中callbackから複数Counterを出さない。
+  - FingerStrikeQTEのgradeは現Combat処理のDamage量を変えない。
+
+6.5 Player Tauntによる攻撃意欲
+
+1. Self StateChangedでTauntへ入ったときだけAddTauntThreat。
+2. Threat = min(100, Threat + 15)。
+3. AI Decisionごとにmax(0, Threat - deltaTime × 3)。
+4. 攻撃Intentの重みを70+Threatにする。
+5. Taunt自体は敵Attackに割り込ませず、次のAI行動選択へ影響する。
+
+暫定の挙動上の注意:
+  - 減衰は専用タイマーでなくDecide呼出中に進む。
+  - AttackPending中はDecideを呼ばないのでThreat減衰も止まる。
+  - 反復状況やTaunt durationとの対応はまだプレイテストしていない。
+
+6.6 Player Technique中の敵攻撃
+
+1. SelfがStateType.TechniqueかをObservation化。
+2. OpponentがCanActならDecisionEngineは通常抽選よりAttackを優先。
+3. OpponentのAttack予兆後に共通DamageResolver。
+4. Self.CurrentStateがTechniqueであれば通常のFingerStrike damage branchはHit stateへ強制遷移させず、Techniqueを続行する。
+5. BreakCountはTechnique通常被弾で減らさない。
+6. Self HPが0ならMatchEndedにより以後のQTE/AI/Request/連撃を停止。
+
+制限:
+  - 相手が攻撃誘発中にBreak/Rest/Counter/Technique等で行動不可なら、次のAI選択まで待つ。
+  - 既に受理済みのEnemy actionをキャンセルして即時攻撃へ置換しない。
+  - HP 0後の勝敗Panel/GameManager接続は別問題。
+
+6.7 Enemy Technique
+
+1. DecisionEngineがTechniqueを選ぶ。
+2. Session.RequestAction(Opponent, Technique)で共通Cost/Stateを処理。
+3. Technique.StartTechniqueはOpponent側の共通状態を開始する。
+4. BridgeはEnemy Technique QTEを開始しない。
+5. AIService.RollTechniqueは同じDifficultyのMotionSuccess率を4回独立判定。
+6. 最初の失敗でTechnique.Fail。共通TechniqueFailed→OnTechniqueMiss→BreakCountDown。
+7. 4成功ならTechnique.Success。Common TechniqueSuccess stateへ移行し、TechniqueApplyDamageを即時通知。
+8. OnTechniqueHit coroutineは初撃を直ちに解決する。
+9. 初撃対象がCounterなら通常5段をすべて中止し、Counter反撃五段へ分岐。
+10. 初撃Counterなしなら各段Damage適用。2段目以後は0.05秒間隔。
+11. 5段終了、Break/KO条件後にGaugeを現Runtime規則どおり処理する。
+
+確率初期値と成功率:
+  一モーション成功率 p
+  4モーション全成功確率 = p^4
+  Easy         p=0.92    全成功=0.7164（約71.6%）
+  Normal       p=0.95    全成功=0.8145（約81.5%）
+  Hard         p=0.97    全成功=0.8853（約88.5%）
+  Master       p=0.985   全成功=0.9413（約94.1%）
+  Transcendent p=0.995   全成功=0.9801（約98.0%）
+四回全て同じpを使う。現在はモーション1〜4個別の成功率差は設けていない。
+
+6.8 Technique初撃Counter・反撃五段
+
+Counter成立条件:
+  - TechniqueApplyDamageが開始した瞬間にdefender.CurrentState == Counter。
+  - hitIndex 0でだけ確認。
+  - 初撃解決後はAttackSequenceActive=true / CounterWindowOpen=falseとなる。
+  - Counter要求はBattleSessionで拒否され、後段を見てからCounterできない。
+  - Counter状態有効時間は0.3秒。Technique成功後にCounter時間を延長しない。
+
+成立時の処理順:
+  1. Technique通常初撃Damageを適用しない。
+  2. attacker/defender双方CounterRetaliationActive=true。
+  3. Counter成功通知。
+  4. Technique発動者BreakCountを一度減らす。
+  5. 元のCasterを対象にCounterTechnique Damageを五段。
+  6. 反撃一段 = original Technique one hit damage × 0.1。
+  7. 合計 = original single hit × 0.5。
+  8. 各反撃段間0.05秒。
+  9. 反撃段はOnFingerStrikeHitやCounter判定へ戻らない。
+ 10. CounterRetaliationActiveを解除し、CasterのTechnique sequenceを完了。
+
+式:
+  OriginalSingleHit = max(0, Caster.Data.Power × Caster.Technique.Multiplier)
+  CounterTechniqueHit = OriginalSingleHit × 0.1
+  FiveHitCounterTotal = CounterTechniqueHit × 5 = OriginalSingleHit × 0.5
+
+注意:
+  - 倍率が各Technique段のダメージという現行Runtimeを基準にした式。
+  - もし通常5連撃を「倍率は5段合計」と後で確定する場合、本Counter式と共通Damage式を
+    併せて見直す必要がある。
+  - BreakCountが0に達してBreakOutへ入っても、既に開始したCounter五段の継続仕様は
+    現在のCoroutine実装に依存する。検証項目に含める。
+
+6.9 敵Transcendent二段Attack
+
+1. Attack Intentが受理された時にDoubleAttackChanceを抽選。
+2. Transcendent既定値は0.2。他難易度0。
+3. 一段目は通常Attack・予兆・共通Damage処理。
+4. 一段目解決後にOpponent stateがNoneで、HPが残り、二段目が予約されていれば
+   別のFingerStrike actionを開始。
+5. 二段目にも同じProfile Telegraphを待ち、別のCounter機会を作る。
+6. 二段目もRequestActionされるためCostも別途請求される。
+7. 一段目CounterでOpponent stateがHitとなった場合、二段目は現条件上開始しない。
+8. 一段目でKOになればMatchEnded要求拒否で二段目は開始しない。
+
+利用者確認ポイント:
+  二段攻撃は「一つの複合Attack」演出というより、二回の通常FingerStrikeを連続して行う
+  実装である。二段目の防御Window、費用、アニメーション間隔、Break中断を確認する。
+
+6.10 KO / MatchEnded
+
+今回の停止ガード:
+  - BattleSession.IsMatchEndedはSelfまたはOpponent Health <= 0でtrue。
+  - Session.Tickは終局後、Self/Opponent Context.Tickを呼ばない。
+  - RequestActionは終局後拒否。
+  - Bridge.TickOpponentAIは終局後return。
+  - CombatantContext.Tickは自分のHealth <= 0でreturn。
+  - Technique coroutineは各段直前に両者Healthを確認。
+  - BridgeはHealthChanged 0でTechniqueQTE.StopTechniqueとFingerStrikeQTE GameObject非表示。
+  - QTE callbackでTechnique Success/Failを終局後に呼ばない。
+
+未接続:
+  - BattleSession.IsMatchEndedからGameManager.GameClear/GameOverを呼ばない。
+  - SceneのWinPanel/LosePanelを有効化しない。
+  - GameManager.isGameEndをtrueにしない。
+  - 勝者/敗者判定、タイトル戻る導線、再戦初期化をSessionと結ばない。
+  - そのため戦闘進行停止は実装、勝敗画面完了は未実装と分ける。
+
+--------------------------------------------------------------------------------
+7. ファイルと設定値の対応
+--------------------------------------------------------------------------------
+7.1 敵AIソース
+
+OpponentAI.Core.asmdef:
+  UnityEngine参照なし。依存なし。
+
+OpponentAI.cs:
+  EnemyDifficulty enum:
+    0 Easy, 1 Normal, 2 Hard, 3 Master, 4 Transcendent。
+  OpponentIntent:
+    None, Attack, Counter, Rest, Taunt, Technique。
+  DifficultyRules:
+    ThinkDelay, Telegraph, TechniqueMotionSuccess, StaminaMaxMultiplier,
+    StaminaCostMultiplier, RestMultiplier, AttackWeight, RestWeight,
+    TauntWeight, TechniqueWeight, ThreatFromTaunt, DoubleAttackChance,
+    CounterAsNormalAction, ReactiveCounterChance。
+  OpponentObservation:
+    deltaTime, Self/Opponent Stamina等の数値、CanAct、Taunt/Technique/Attack flag。
+  PlayerPatternTracker:
+    Player Attack timestampを4秒窓に保管し、3件以上をRepeatingとする。
+  EnemyTechniqueSequence:
+    同一chanceを4回独立抽選、失敗即終了。
+  OpponentDecisionEngine:
+    Threat増減、Technique中Attack優先、判断待ち、低Stamina時Rest、重み抽選。
+
+EnemyAI.Data.asmdef:
+  EnemyAI.Core参照、UnityEngine利用。
+
+EnemyAIDifficulty.cs:
+  EnemyAIDifficultySO、EnemyDifficultySelectionを定義。
+  Inspector値をDifficultyRulesへClamp/変換する。
+  CreateDefaultが用意するThinkDelay:
+    3.6 / 3.0 / 2.7 / 2.4 / 2.2秒。
+  Telegraph:
+    1.40 / 1.10 / 0.90 / 0.80 / 0.75秒。
+  ReactiveCounterChance:
+    0.25 / 0.35 / 0.65 / 0.20 / 0.25。
+  TechniqueMotionSuccess:
+    0.92 / 0.95 / 0.97 / 0.985 / 0.995。
+  DoubleAttackChance:
+    0 / 0 / 0 / 0 / 0.20。
+  action weights:
+    Attack70 / Rest20 / Taunt5 / Technique5（全難易度初期値）。
+    Hardのみ通常Counter weight5。
+  ThreatFromTaunt:
+    全Profile 15。
+  ProfileにリアクティブCounter率を明示指定する場合、その値で既定値を上書き可能。
+  TechniqueMotionSuccessは0〜1。SOで-1を指定すると難易度defaultを使用。
+  ReactiveCounterChance / DoubleAttackChanceは-1を指定すると難易度defaultを使用。
+
+OpponentAI.Presentation.asmdef:
+  Core/Dataを参照。Unity Engine参照不要。
+
+OpponentAIService:
+  RandomはEnvironment.TickCount seedを受けたSystemRandomSource一つを共用。
+  Decision抽選、Technique抽選、DoubleAttack抽選、Reactive Counter抽選が同じRandom列を消費。
+  SeedはSession生成時に決めるが、現在ログへ出力していない。
+
+7.2 ScriptableObject 初期値
+
+Assets/ScriptableObject/EnemyAI/Difficulty_Easy.asset:
+  difficulty=0
+  MaxStaminaMultiplier=0.8
+  StaminaCostMultiplier=1.2
+  RestMultiplier=0.8
+  RestHealthMultiplier=0.10
+
+Difficulty_Normal.asset:
+  difficulty=1
+  MaxStaminaMultiplier=0.9
+  StaminaCostMultiplier=1.1
+  RestMultiplier=0.9
+  RestHealthMultiplier=0.125
+
+Difficulty_Hard.asset:
+  difficulty=2
+  MaxStaminaMultiplier=1.0
+  StaminaCostMultiplier=1.0
+  RestMultiplier=1.0
+  RestHealthMultiplier=0.15
+
+Difficulty_Master.asset:
+  difficulty=3
+  MaxStaminaMultiplier=1.1
+  StaminaCostMultiplier=0.9
+  RestMultiplier=1.1
+  RestHealthMultiplier=0.175
+
+Difficulty_Transcendent.asset:
+  difficulty=4
+  MaxStaminaMultiplier=1.2
+  StaminaCostMultiplier=0.8
+  RestMultiplier=1.2
+  RestHealthMultiplier=0.20
+
+倍率の適用例:
+  元CombatantData Stamina=50、Easy multiplier=0.8ならOpponent MaxStamina=40。
+  基本FingerStrike cost=5、Easy cost multiplier=1.2なら敵Cost=6。
+  元Rest StaminaRate=0.1/s、Easy Rest multiplier=0.8ならRest時率=0.08/s。
+  元Rest HP rate=0.1/s、Easy RestHealthMultiplier=0.10なら敵HP回復率=0.01/s（1%/秒）。
+  PlayerのStamina/Cost/Rest設定は倍率変更されない。
+  RestMultiplierはスタミナだけに適用し、HP回復はRestHealthMultiplierで独立調整する。
+
+SceneのCombatantData基準値をProfile倍率で換算した値:
+Difficulty    MaxStamina    FingerStrike    Counter    Break    Taunt    Technique    Rest HP/Sta rate
+Easy          40            6.0             3.6        12.0     3.6      6.0          0.08/s
+Normal        45            5.5             3.3        11.0     3.3      5.5          0.09/s
+Hard          50            5.0             3.0        10.0     3.0      5.0          0.10/s
+Master        55            4.5             2.7        9.0      2.7      4.5          0.11/s
+Transcendent  60            4.0             2.4        8.0      2.4      4.0          0.12/s
+Base values: MaxStamina 50; FingerStrike 5; Counter 3; Break 10; Taunt 3; Technique 5;
+  Rest HP rate 0.1/s; Rest Stamina rate 0.1/s. RestDuration stays 2 seconds.
+  Enemy HP recovery rate after RestHealthMultiplier: Easy 1.0%, Normal 1.25%, Hard 1.5%,
+  Master 1.75%, Transcendent 2.0% of MaxHealth per second. A full 2s Rest therefore heals
+  2% to 4% MaxHealth (2 to 4 HP for the current 100 HP data).
+These are mathematical outputs of the proposed Profile values, not observed runtime results.
+
+値の位置づけ:
+  これらは目標時間1〜3分に向けた初期調整値で、まだプレイテストで妥当性を確認していない。
+  10試合評価の勝率目標は、提示された勝利回数3/8/15/25/50の分母・意味を確定してから採用する。
+  各Profileの重み/Technique成功率/Counter反応率を個別に変更できるが、現在は
+  5つのAssetの一部をdefault sentinel(-1)にしてDifficulty依存値を使う。
+
+7.3 共通Combat初期値と現在値の違い
+
+Scene参照中のSelf/Opponent CombatantData asset:
+  Health=100
+  Stamina=50（倍率前の基準）
+  Power=10
+  RestDuration=2秒
+  RestHealthRate=0.1/s
+  RestStaminaRate=0.1/s
+  TauntDuration=1秒
+  BreakCount=3
+  BreakDuration=3秒
+  TechniqueCount=5
+  TechniqueMinMultiplier=0.25
+  TechniqueMaxMultiplier=1.25
+  TechniqueIncreasePerTaunt=0.25
+
+コード上のCombatantDataSO default:
+  TechniqueMinMultiplierのSerializeField fallbackは0.1f。
+  Sceneに割り当てた両Assetは0.25を持つ。
+  Scene値とコードfallbackが異なるため、Inspector値が抜けた別Assetでは値がずれる可能性あり。
+  優先して確認し、正式下限を一つに揃える。
+
+共通行動Cost:
+  FingerStrike=5, Counter=3, Break=10, Taunt=3, Technique=5。
+  Playerはこの基準値。Opponentは難易度StaminaCostMultiplierを掛ける。
+  Break成立CostもOpponent CombatantContextで倍率適用する。
+  技CostはRequestAction受理時に引く。今回、成功時のみ消費や失敗返還は実装していない。
+
+--------------------------------------------------------------------------------
+8. Current実装 / 合意 / 暫定 / 未確認の照合
+--------------------------------------------------------------------------------
+[合意済みかつコードに入っている]
+  - 新Features/Combat基盤を使用する。
+  - Enemy Techniqueは共通Gauge/Techniqueを使う。
+  - Enemy TechniqueにQTEを出さない。
+  - 4判定の最初の失敗で中止。
+  - 技初撃だけCounter判定、後段Counter不可。
+  - Counter反撃中の再Counter不可。
+  - 反撃合計は通常Technique一段値の0.5倍。
+  - 初撃は即時、Counterは0.3秒のまま。
+  - Hard通常Counter、Master/Transcendent通常抽選Counterなし。
+  - Player TauntがEnemy threatを上げる。
+  - Self/Opponent BreakCount=3。
+  - KO後のSession更新/要求/AI/Technique段を止める。
+
+[コードへ入っているが暫定値]
+  - 5段階のCounter反応率、ThinkDelay、Telegraph。
+  - Threat +15、上限100、毎秒3減衰。
+  - Attack/Rest/Taunt/Techniqueの重み70/20/5/5。
+  - MaxStamina/Cost/Rest倍率の5段階値。
+  - Transcendent二段攻撃率20%。
+  - Master/Transcendentの反復検知: 4秒窓、3Attack以上で確実Counter。
+  - AI seed=Environment.TickCount。
+  すべて勝率・試合時間で未調整。
+
+[コード上の現行動作として残るが、正式仕様にはしていない]
+  - Techniqueの標準DamageをPower×Multiplierで各段適用。
+  - Technique成功・失敗後にTechnique.Multiplierをminへ戻す。
+  - Technique costは開始Request受理時に消費し、返還しない。
+  - RestはTechnique.Multiplierを変化させない。
+  - Counter反撃後にTechnique倍率をminへ戻す。
+  上記は既存Runtimeの処理を維持したもの。変更仕様02の未決を解決したという意味ではない。
+
+[未実装または未検証]
+  - GameManager.GameClear/GameOver、WinPanel/LosePanelへKOを接続。
+  - Unity Editorでのコンパイル、Console、Scene参照、アニメーション、実プレイ。
+  - 反撃五段の見た目とCounterSuccessアニメーション同期。
+  - Userが指定した一試合時間・勝率への合わせ込み。
+  - 全StateTypeの遷移許可行列とRest/Technique/Counter相互割り込みルール。
+  - 乱数seed、Intent、RequestAction reject reasonのログ出力。
+  - EnemyAIProfileSOによる敵個体差。
+  - 独立テストAssembly、Core単体テスト、Play Modeテスト。
+
+--------------------------------------------------------------------------------
+9. 重要な既知制約とレビュー時のリスク
+--------------------------------------------------------------------------------
+R-01 Win/Loseの接続不足
+  BattleSessionはHP0でIsMatchEndedとなり、BridgeはQTEを閉じて更新を止める。
+  GameManager.GameClear/GameOverは呼ばれていない。BattleSceneにはWinPanel/LosePanelがあるが、
+  現在の検索範囲でHPChangedからそれらを表示する処理は見つかっていない。
+  そのままでは戦闘は止まっても利用者に勝敗画面が出ない可能性が高い。
+  次工程優先度P0。
+
+R-02 StateMachineの共通遷移仕様不足
+  TryTransitionToはBreakOut→Hitだけ拒否し、その他は広く受理する。
+  RequestActionもRestでTryTransitionTo結果を無視してtrueを返す現行分岐がある。
+  Bridge CanAct判定はAI判断を制限するだけで、PlayerCommandInputやイベント再入を全て保護しない。
+  遷移表を確認し、Player/Opponent両者で同じ受付規則にする必要がある。
+
+R-03 Rest途中の被弾・被弾中断
+  CombatantContextはRest中にApplyRestし、StateMachineタイマー終了でRestStopする。
+  DamageTakenでRestを中断する明示規則は現在コードから確認できない。
+  04/05の「同じ中断・終局ルール」を正式決定し、双方に適用すること。
+
+R-04 Damage animation / immediate Technique first hit
+  TechniqueSuccess state/Animatorは0.5秒の継続値を持ちつつ、Damage coroutineは開始時即時に
+  初撃適用する。Animator Event、Hit trigger、CounterSuccess、ダメージ表示のフレーム順を
+  Editorで見ないと演出が重なる/前後する可能性がある。
+
+R-05 Sequence guardは汎用IDではない
+  AttackSequenceActiveとCounterRetaliationActiveはbool。Coroutineにsequence generation ID、
+  二重段適用テーブル、Session lifetime tokenはない。Scene disableやsession再生成、停止中Coroutine
+  のライフサイクルをUnity上で確認する。
+
+R-06 Counter応答の見える化
+  Player QTE結果callback直前に敵Counterを開始する。敵Counterの反応表示、敵Viewの
+  Counter event、Counter持続0.3秒がPlayer Attack解決と同期するか確認する。
+  QTE result display中にSelf damageやKOが同時発生した際のUI順序も確認する。
+
+R-07 Target Statsが0のとき勝敗イベントなし
+  HealthChangedでUI停止は行うが、MatchEnded eventは存在しない。
+  勝敗用の一回限りのMatchEnded eventをSessionから公開しGameManagerへ橋渡しする案を検討する。
+  同フレーム両者HP0の勝敗優先順位を決める必要がある。
+
+R-08 Cost/affordability
+  AIはStamina < 5×CostMultiplierで強制Restする。
+  これは全Action個別Cost eligibilityではなく、Counter=3やTechnique=5を個別候補から除外する
+  判定ではない。Cost不足は最終的にRequestActionで拒否される。
+  Rest中、Break中、Hit中、Technique中等のAIとPlayerで同一可否表を作る。
+
+R-09 CounterTechnique end state
+  Counter反撃五段はターゲットHP 0等でloop breakし、その後Multiplier reset/Sequence end/flag clear。
+  発動者BreakCountが0になりBreakOutへ入った場合もCoroutineは継続する。
+  意図どおりかをPlay Modeで確認し、必要ならBreak/KO interruptを明示する。
+
+R-10 Taunt threat clock
+  Threatの減衰はAI Decideが呼ばれるタイミングでのみ進む。
+  OpponentAttackPendingやMatchEnded時の時間経過、Decision不能状態で、意図する「5秒相当の
+  threat duration」と一致するか確認する。
+
+R-11 DifficultyButton legacy serialized field
+  DifficultyDataはPrefabに保存されたtag/profileSO/difficultyId名を保つ。
+  profileSOは現ロジックで参照しない。Scene内旧profileSO参照がMissingでもselectionを壊さない
+  ことをUnity Inspectorで確認する。現在使う値はdifficultyIdのみ。
+
+R-12 DifficultiesButton Interactable
+  TitleScene上の4ボタンのm_Interactableを0から1に変更し、全難易度を選べるようにした。
+  これが意図した解放条件を取り除いていないか、企画側が確認する。
+  5個のIDが0〜4すべて一度ずつあることを確認する。
+
+R-13 Code default vs Scene asset
+  CombatantDataSO.cs fallback TechniqueMinMultiplierは0.1、Self/Opponent assetsは0.25。
+  どちらを正式基準にするか決定し、Inspector値欠落時の差をなくす。
+
+R-14 Modified solution file
+  FingerDojo.slnxにはEnemyAI.Core.csproj / EnemyAI.Data.csproj / EnemyAI.Presentation.csprojが
+  追加されている。Unity/IDE生成物かをチームの運用に合わせて確認し、必要な状態管理方針を決める。
+
+R-15 Technique優先時の不足Cost再要求
+  OpponentDecisionEngine.DecideはCanAct後にPlayerIsUsingTechniqueを見てAttackを即返し、
+  低Stamina時にRestへ倒す判定より先に処理する。BridgeはUpdateごとにDecideを呼ぶため、
+  FingerStrike cost不足でRequestActionが拒否されても、プレイヤーTechnique中は毎Frame
+  Attack要求を再試行する。Costは減らないが、敵がRestへ入れず、拒否理由/Backoffもない。
+  Player TechniqueへのAttack優先と、行動Costを払えないときにRestする規則を両立させる。
+
+--------------------------------------------------------------------------------
+10. 資料間の整合性確認
+--------------------------------------------------------------------------------
+優先参照:
+  Docs/仕様書/FingerDojo_変更仕様_02.txt
+  Docs/02_ゲーム仕様.md
+  Docs/03_技術設計.md
+  Docs/04_敵設計.md
+  Docs/05_敵NPCロジック詳細設計.md
+  添付 FingerDojo_敵NPC作成指示書.txt
+  実コード、Scene、Asset
+
+現在の文書上で特に更新が必要な記述:
+  - 02_ゲーム仕様.mdの「新系Technique実装状況未確認」「敵AI未接続」「成功確率未設定」
+    は今回のソース/Asset追加後の事実と一致しない。
+  - 02_ゲーム仕様.mdの「Counter反撃倍率未決」「HP0停止未確認」は一部実装済みだが、
+    勝敗UI接続は未実装。この二つを一つの完了表記にまとめない。
+  - 03_技術設計.mdの「Assets以下にasmdefなし」は現在不一致。EnemyAI asmdefは3つある。
+    既存Combat全体にasmdefがないという意味なら表現を限定する。
+  - 03_技術設計.mdの初撃反撃倍率未決は、利用者回答で合意済みになった。
+    通常TechniqueのDamage粒度など他の未決と切り分ける。
+  - 04_敵設計.md / 05_敵NPCロジック詳細設計.mdは一部実装進捗を反映したが、
+    Phase記載や「設計案」「実装未接続」が現在コードの実態と一致するか再確認する。
+  - 変更仕様02本文は元文書として未決項目を残す。後から会話で決まった項目は本書・02〜05で
+    「後続合意」として補記し、原本の歴史的記述そのものと混同しない。
+  - 01_企画概要.mdは難易度曲線・テスト未実施という注意が残る。これは今も正しい。
+
+推奨資料更新順:
+  1. 02で実装状態表を現在に合わせる。設計合意と実装済みを列分けする。
+  2. 03でasmdef 3層、Bridge接続、Session終局ガード、残るWin/Lose接続を記載。
+  3. 04/05で今回設計・コード値と残TODOの境界を合わせる。
+  4. 00_資料ガイドに本書を追加し、「実装履歴/確認フロー」の役割を記す。
+  5. 変更仕様02の未決原本は直接書き換えず、後続決定履歴を追記する運用を選ぶ。
+
+--------------------------------------------------------------------------------
+11. 利用者と開発者の確認フロー
+--------------------------------------------------------------------------------
+確認は次の順序で進める。前段の承認を飛ばして調整プレイへ進まない。
+
+GATE 0: 本書の事実認識
+  [ ] 変更一覧と現在コードの範囲を読み、実装済み/未実装/未検証の分け方を確認。
+  [ ] 添付文書の作業指示と、会話で決めたゲームルールを別物として記録する方針を確認。
+  完了条件: 資料が何を言っているかについて認識差がない。
+
+GATE 1: Scene / UI / Profile参照
+  [ ] TitleSceneの5ボタンを一つずつ押し、Easy〜TranscendentのIDを確認。
+  [ ] ボタンの表示順を並べ替えてもIDが変わらないことを確認。
+  [ ] 5ボタンがすべて選択可能でよいか確認。
+  [ ] BattleSceneのdifficultyProfiles配列が対応する5assetを参照するか確認。
+  [ ] 直接BattleScene起動時はNormal fallbackを使うことを確認。
+  [ ] DifficultyButtonのlegacy profileSOは使用しない理解でよいか確認。
+  完了条件: 選択難易度と実際のルールが一致する。
+
+GATE 2: 数値・難易度役割
+  [ ] 予兆時間/判断間隔が各段階の期待に合うか確認。
+  [ ] ReactiveCounterChanceの初期値を承認または変更: 25/35/65/20/25%。
+  [ ] Technique各motion率: 92/95/97/98.5/99.5%を承認。
+  [ ] MaxStamina/Cost/Rest倍率を承認または変更。
+  [ ] threat +15、cap100、3/sec decayを承認または変更。
+  [ ] Attack/Rest/Taunt/Technique weights 70/20/5/5、Hard Counter weight5を確認。
+  [ ] Transcendent二段攻撃20%と、二段目Costをもう一度引く仕様を確認。
+  完了条件: 実プレイ計測前のチューニング開始値が確定し、各値の編集場所が分かる。
+
+GATE 3: Combatルール
+  [ ] CounterはQTE結果callbackで攻撃解決直前に試す。
+  [ ] Technique成功時は初撃即時。Counter状態が残る0.3秒内に初撃が来れば成立。
+  [ ] Technique初撃未Counter後は2〜5段へCounterできない。
+  [ ] Counter反撃五段は元の通常一段値の合計0.5倍、各段10%。
+  [ ] 反撃五段中はCounter不可。
+  [ ] 通常5段Damageの倍率粒度は現Runtimeの各段適用を維持するか、別途決める。
+  完了条件: 仕様02の確定事項と未決事項を混ぜない。
+
+GATE 4: 戦闘終了と割り込み
+  [ ] HP 0で両AI/Session/連撃/QTEが止まること。
+  [ ] GameManager.GameClear/GameOverとWinPanel/LosePanelを接続する責務を確定。
+  [ ] Rest被弾中断、Break中のCost/復帰、Break中のCounter/Technique要求を決める。
+  [ ] Technique被弾中のQTE継続と、Counter/Break/Restによるinterruptを整理。
+  [ ] 同フレーム両者KOの優先判定を決める。
+  完了条件: 終局一回性、UI、状態復帰が同一ルールに従う。
+
+GATE 5: Editor統合と操作レビュー
+  [ ] Unity Consoleにコンパイル/NullReference/asmdef循環エラーがない。
+  [ ] BattleSceneの全Inspector参照、Animator Parameter、QTE参照を確認。
+  [ ] EnemyAttack予兆とDamageが意図したフレームで出る。
+  [ ] Technique success animationと即時初撃の表示順が自然。
+  [ ] Enemy TechniqueでPlayer QTE UIが開かない。
+  [ ] Counterの0.3秒が実攻撃イベントと一致。
+  [ ] break, rest, hit, KOを複数順序で再生。
+  完了条件: 静的コードだけでなくEditor上のイベント順が確認できる。
+
+GATE 6: 難易度Playtest
+  [ ] 初心者を含むプレイヤー層、プレイ回数、入力デバイス、計測条件を事前に決める。
+  [ ] 各難易度の目標勝率と試合時間を事前に数値化。
+  [ ] 勝率、試合時間、Player/Enemy被弾数、Rest数、Technique発動/成功率、Counter成功率、
+      Break回数、二段Attack第二段成立数を記録。
+  [ ] Easyは初見でも予兆を学べば勝てるか。
+  [ ] Normalは標準テンポか。
+  [ ] Hardは反応が上がるが不意打ちにならないか。
+  [ ] Masterの反復Counterは予測可能で納得感があるか。
+  [ ] Transcendent二段目に防御機会があり、理不尽な連続攻撃にならないか。
+  完了条件: 目標と実測の差を使ってProfileを変更し、変更理由を記録する。
+
+--------------------------------------------------------------------------------
+12. 手順別確認マトリクス
+--------------------------------------------------------------------------------
+ID  | 事前条件 | 実施 | 期待結果 | 現在の確認状態
+V-01 | TitleSceneを開始 | Easyを選択 | ID0, Easy Profile | 未実施
+V-02 | TitleSceneを開始 | Normalを選択 | ID1, Normal Profile | 未実施
+V-03 | TitleSceneを開始 | Hardを選択 | ID2, Hard Profile | 未実施
+V-04 | TitleSceneを開始 | Masterを選択 | ID3, Master Profile | 未実施
+V-05 | TitleSceneを開始 | Transcendentを選択 | ID4, Transcendent Profile | 未実施
+V-06 | EnemyがNone/Hit | Telegraphを待つ | Attack開始からProfile時間後に通常Damage要求 | 未実施
+V-07 | PlayerがTaunt | StateChanged | Threat一回加算、攻撃重み一時上昇 | 未実施
+V-08 | PlayerTechnique中、Enemyが行動可能 | AI Update | Attack Intentを通常抽選より優先 | 未実施
+V-09 | EnemyTechniqueでmotion抽選 | 4成功率連続 | QTEを出さずTechniqueSuccess、即時初撃 | 未実施
+V-10 | EnemyTechniqueの抽選 | 途中で最初の失敗 | 後続乱数を引かずTechniqueFail/BreakCount -1一度 | 未実施
+V-11 | PlayerのFingerStrikeQTEが決定 | Counter抽選成功 | Enemy CounterがPlayer hit resolve前に受理 | 未実施
+V-12 | Technique初撃前にDefender Counter | 成功時 | Normal hitなし、CasterBreak -1、CounterTechnique五段 | 未実施
+V-13 | Techniqueの第2〜5段前 | Counter入力 | RequestAction拒否、後追いCounterなし | 未実施
+V-14 | CounterTechnique五段中 | Counter入力 | RequestAction拒否 | 未実施
+V-15 | Transcendent、二段抽選成功 | 一段目を通常命中 | 一段目終了後、二段目の別予兆とCost | 未実施
+V-16 | Technique五段の途中でKO | DamageでHP0 | 残り段/Session/AI停止、QTE消去 | 未実施
+V-17 | HP0 | 勝敗UIを見る | 現状GameManager連動なし。仕様決定後に実装 | 未接続
+V-18 | Rest/Break/Hitから各入力 | 全行動受付確認 | 意図した共通状態表に一致 | 未実施
+V-19 | Counter/Technique/二段を反復 | Animatorと画面表示 | 二重Trigger、二重Damage、順序破綻なし | 未実施
+V-20 | Sceneを再入場 | もう一試合 | 旧Coroutine/Subscription/Pattern/Threatが残らない | 未実施
+
+この表は将来確認用のチェック項目であり、全項目の実行を意味しない。
+今回の静的確認として行ったもの:
+  - 3つのasmdef JSONを構文解析できること。
+  - BattleSceneのdifficultyProfiles配列が5assetのGUIDを持つこと。
+  - TitleSceneの5つの保存difficultyIdが0〜4であり、Interactable=falseが0件であること。
+  - Profile assetが5つ存在すること。
+Unityコンパイル/Play Mode/ビルド/自動テストは未実施。
+
+--------------------------------------------------------------------------------
+13. 修正ロードマップ
+--------------------------------------------------------------------------------
+P0: 利用者レビュー後すぐに確認する
+  1. この文書内の実装範囲と利用者決定をレビューする。
+  2. Titleの全難易度ボタンを有効化する設計意図を確認する。
+  3. Profile暫定倍率とReaction率を確認する。
+  4. GameManagerとWin/LosePanel接続を仕様化し、KO終了を完成する。
+  5. Unity Console/asmdef/Inspector/Scene referencesを実際に確認する。
+  6. Technique success直後の初撃とCounter0.3秒がフレーム上で一致するか見る。
+
+P1: 共通ルールを完成
+  1. ActionEligibility表をStateType×actor×opponent state×stamina costで定義。
+  2. Rest中の被弾中断、Break中行動拒否、Break costと復帰時スタミナを確定。
+  3. Counter/Technique/Rest/Taunt中の被弾状態遷移をPlayer/Opponent共有で実装。
+  4. MatchEndedを一度だけ通知しGameManager/UIへ橋渡し。
+  5. 二段Attackを独立二回Costにするか、一回のComposite costにするか確定。
+  6. Animation event/Coroutine/Session lifetimeをActionSequenceIdで保護するか決定。
+  7. CombatantDataSOのTechniqueMinMultiplier fallback 0.1とScene asset 0.25を統一。
+
+P2: Core品質と可観測性
+  1. IOpponentAI、Decision候補、Observation、Intentを責務別ファイルに整理するか検討。
+  2. Per-match seedを固定・ログ可能にし、同一シードで再現する手順を作る。
+  3. RequestActionの受理/拒否理由、Intent、Profile ID、sequence IDをDebug buildで記録する。
+  4. EnemyAIProfileSOが実際に必要になった時点で個体差層を追加。必要性がなければ作らない。
+  5. Difficulty weight 0、probability 0/1、Stamina 0、MaxStamina multiplier 0等の設定境界を確認する。
+  6. Core向けテストAssemblyとUnity Play Mode確認を分離して追加する。
+
+P3: バランス調整
+  1. 試合時間/勝率目標と対象プレイヤー層を定義。
+  2. 予兆長、Counter反応率、Rest頻度、Technique率、Threat、二段率をProfileで計測調整。
+  3. 弱いプレイヤーが見て学べる視覚・音声フィードバックを確認。
+  4. 難易度の差を単純な反応速度以外でも理解できるか評価。
+
+--------------------------------------------------------------------------------
+14. 利用者レビュー記録欄
+--------------------------------------------------------------------------------
+以下は本書作成時点で利用者に確認してほしい事項。未回答は実装確定へ進めない。
+
+[ ] 1. 難易度Multiplier初期案をこのままテスト開始値にするか。
+     Easy 0.8/1.2/0.8、Normal 0.9/1.1/0.9、Hard 1/1/1、
+     Master 1.1/0.9/1.1、Transcendent 1.2/0.8/1.2。
+[ ] 2. Reactive Counter率 0.25/0.35/0.65/0.20/0.25を仮採用するか。
+[ ] 3. Master/Transcendent反復条件を4秒窓・3回以上にするか。Counterを必ず試みる挙動でよいか。
+[ ] 4. Threat +15、上限100、3/sec減衰を仮採用するか。
+[ ] 5. Transcendent二段攻撃は二回の別Attack/別Costでよいか。
+[ ] 6. HP0後のWin/Lose画面連動を次の実装工程に含めるか。
+[ ] 7. GameManager/WinPanel/LosePanelのどれを正式な終局責任者とするか。
+[ ] 8. TechniqueGauge下限の正式値は0.25でよいか。Scene assetとCombatantDataSO fallbackを揃えるか。
+[ ] 9. 通常Technique 1段のDamageはPower×Multiplierでよいか、5段合計扱いか。
+[ ] 10. Technique成功/失敗/Counter後のMultiplier resetとCost refundをどう決めるか。
+[ ] 11. Break中のスタミナ回復、Break cost、Rest被弾中断をどの共通規則にするか。
+[ ] 12. Playtestで目指す難易度別勝率・平均試合時間・測定対象層を決めるか。
+[ ] 13. Titleの5つのdifficulty buttonをすべて解放状態にすることが意図どおりか。
+
+記入ルール:
+  - 利用者回答は項目ID、回答、決定日、反映先、確認者を記録する。
+  - ゲームルールの回答と単なる実装提案を同じ欄へ混在させない。
+  - 値を変更した場合はProfile asset、01〜05、本書、確認マトリクスを同期する。
+  - プレイテストで変更した数値には、旧値・新値・変更根拠・測定結果を残す。
+
+--------------------------------------------------------------------------------
+15. 変更影響を追うための対応表
+--------------------------------------------------------------------------------
+要件/回答                   実装位置                                         主な確認先
+新基盤のみ                  BattleSceneBridge / BattleSession                Scene実参照、旧AI不使用
+難易度選択                  DifficultyButton / EnemyDifficultySelection     ID保存/配列参照
+AI判断分離                  EnemyAI.Core / OpponentAIService                 asmdef依存、Intent
+Stamina難易度倍率           EnemyAIDifficultySO / CombatantContext            Max/Cost/Rest計算
+Taunt threat                BattleSceneBridge.OnSelfStateChanged              一度だけ発火/減衰
+敵Attack予兆                BattleSceneBridge.TickOpponentAI                  Profile Telegraphed delay
+Technique中Attack           OpponentDecisionEngine.Decide                     CanAct時優先
+敵Technique QTEなし         Bridge/AIService/Technique.Success/Fail            Enemy QTE未表示
+Technique成功確率           Difficulty assets / EnemyTechniqueSequence        4回逐次、率境界
+Counter通常候補境界         DifficultyRules.CounterAsNormalAction              Hardだけ候補
+Counter反応                 OpponentAIService.ShouldCounterPlayerAttack        Player damage直前
+初撃Counter一回             Technique.AttackSequenceActive / Resolver          2段以後拒否
+反撃5段合計0.5              CombatActionResolver / CombatResolver             各10%、合計50%
+反撃Counter不可             CombatantContext/Session flags                    sequence全体で要求拒否
+BreakCount 3                Self/Opponent CombatantData assets / Break         0停止、Reset、二重イベント
+KO停止                      BattleSession / Context / Bridge / Resolver       HP0、後続停止
+KO勝敗Panel                 未接続                                             GameManager/Win/Lose
+Unity確認                   未実施                                             Console、Editor、Play Mode
+
+--------------------------------------------------------------------------------
+16. 保守・更新ルール
+--------------------------------------------------------------------------------
+変更の前に:
+  1. 変更対象のルールが利用者合意、変更仕様02、暫定値のどれか分類する。
+  2. BattleSession/CombatantContext/Resolverの既存挙動とScene参照を確認する。
+  3. AI CoreからCombatやUIへ依存させる変更を行わない。
+  4. StateChanged/HealthChanged/Coroutineから多重実行が起きないか調べる。
+  5. 相手へのCounter、KO、Technique初撃は時間順を1フレーム単位で紙上確認する。
+
+変更後:
+  1. 02〜05と本書を照合し、古い「未接続」「未決」表記を残さない。
+  2. Profile値、Asset、Scene配列、difficultyId対応を同期。
+  3. Unity compile/Console、Titleから各難易度へ遷移、BattleSceneの一試合を確認。
+  4. KO、Counter、CounterTechnique、二段Attack、Rest、Breakを順序違いで再確認。
+  5. 変更目的・影響・未検証・残課題・確認者を本書に追記。
+  6. Editorを実際に使っていない場合は「未確認」を維持し、「動作確認済み」と書かない。
+
+本書が保証しないこと:
+  - ここに書いたStatic flowがUnity上で正しくコンパイルし、必ずSceneで再生できること。
+  - Profile初期値で利用者が意図した勝率や試合時間が得られること。
+  - WinPanel/LosePanelがHP0で自動的に表示されること。
+  - 変更仕様02の未決事項を本実装が解決したこと。
+  - 新旧Combat両系統のプロジェクト全域での完全な撤去・統合。
+================================================================================
+
