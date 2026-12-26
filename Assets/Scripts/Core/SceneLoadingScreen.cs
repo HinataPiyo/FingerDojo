@@ -2,53 +2,109 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using Debug = UnityEngine.Debug;
 
-/// <summary>シーンを非同期に読み込み、切り替え中の表示と所要時間を管理する。</summary>
+/// <summary>LoadSceneに配置したSliderで、次のシーンの読み込みを表示する。</summary>
 [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
 public sealed partial class SceneLoadingScreen : MonoBehaviour
 {
-    static SceneLoadingScreen instance;
-    GameObject overlay;
-    Image progressBar;
-    Text progressText;
-    bool isLoading;
+    const string LoadingScene = "LoadScene";
+    const string DefaultScene = "TitleScene";
+    const float InitialWaitSeconds = 1f;
+    const float CompletionWaitSeconds = 0.5f;
 
+    [SerializeField] Slider progressSlider;
 
-    /// <summary>重複要求を防ぎ、必要な場合だけ永続ロード画面を作成する。</summary>
-    public static void Load(string scene)
+    static string destination;
+    static bool isLoading;
+    static double started;
+
+    /// <summary>再生開始時に前回の遷移情報とイベント登録を解除する。</summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetRequest()
     {
-        if (!Application.CanStreamedLevelBeLoaded(scene))
-        {
-            Debug.LogError($"Build Settings に遷移先がありません。{scene}");
-            return;
-        }
-        if (instance == null)
-        {
-            var root = new GameObject("Scene Loading Screen");
-            DontDestroyOnLoad(root);
-            instance = root.AddComponent<SceneLoadingScreen>();
-            instance.CreateOverlay();
-        }
-        if (instance.isLoading) return;
-        instance.isLoading = true;
-        double started = Time.realtimeSinceStartupAsDouble;
-        instance.StartCoroutine(instance.LoadScene(scene, started));
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        destination = null;
+        isLoading = false;
+        started = 0;
     }
 
-    /// <summary>ロード画面を先に描画し、読み込み後にシーンを有効化する。</summary>
-    IEnumerator LoadScene(string scene, double started)
+    /// <summary>遷移先を保持し、配置済みのLoadSceneへ移動する。</summary>
+    public static void Load(string scene)
+    {
+        if (isLoading) return;
+        if (scene == LoadingScene || !Application.CanStreamedLevelBeLoaded(scene) ||
+            !Application.CanStreamedLevelBeLoaded(LoadingScene))
+        {
+            Debug.LogError($"Build Settingsの遷移先を確認してください。{scene}, {LoadingScene}");
+            return;
+        }
+
+        BeginRequest(scene);
+        // 暗転が完了してから現在のシーンを破棄する。
+        if (FadeScreen.Instance != null)
+            FadeScreen.Instance.FadeToBlack(BeginLoadingScene);
+        else
+            BeginLoadingScene();
+    }
+
+    /// <summary>暗転後にロード画面へ移り、開始失敗時は画面を戻す。</summary>
+    static void BeginLoadingScene()
+    {
+        if (TryLoad(LoadingScene) != null) return;
+        ResetRequest();
+        if (FadeScreen.Instance != null) FadeScreen.Instance.FadeFromBlack();
+    }
+
+    /// <summary>遷移中の重複要求を防ぎ、完了通知を登録する。</summary>
+    static void BeginRequest(string scene)
+    {
+        destination = scene;
+        isLoading = true;
+        started = Time.realtimeSinceStartupAsDouble;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    /// <summary>LoadSceneの開始後、保持した遷移先の読み込みを進める。</summary>
+    void Start()
+    {
+        // EditorでLoadSceneを直接開いた場合はタイトルへ戻れるようにする。
+        if (!isLoading)
+        {
+            if (!Application.CanStreamedLevelBeLoaded(DefaultScene))
+            {
+                Debug.LogError($"Build Settingsに{DefaultScene}がありません。");
+                return;
+            }
+            BeginRequest(DefaultScene);
+        }
+        if (progressSlider == null)
+            Debug.LogWarning("LoadSceneのProgress Sliderが未設定です。", this);
+        else
+            progressSlider.interactable = false;
+        StartCoroutine(LoadDestination());
+    }
+
+    /// <summary>Sliderを更新し、読み込み完了後に遷移先を有効化する。</summary>
+    IEnumerator LoadDestination()
     {
         SetProgress(0f);
-        overlay.SetActive(true);
-        yield return null;
-        AsyncOperation operation = BeginLoad(scene);
+        // ロード画面を表示してから、実時間で1秒待って読み込みを開始する。
+        yield return new WaitForSecondsRealtime(InitialWaitSeconds);
+        AsyncOperation operation = TryLoad(destination);
+        if (operation == null && destination != DefaultScene &&
+            Application.CanStreamedLevelBeLoaded(DefaultScene))
+        {
+            // 遷移先の開始に失敗した場合はタイトルへ戻す。
+            destination = DefaultScene;
+            operation = TryLoad(destination);
+        }
         if (operation == null)
         {
-            overlay.SetActive(false);
-            isLoading = false;
+            ResetRequest();
             yield break;
         }
+
         operation.allowSceneActivation = false;
         while (operation.progress < 0.9f)
         {
@@ -56,19 +112,23 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
             yield return null;
         }
         SetProgress(1f);
-        // 進捗表示を一度描画してから、メインスレッドでの有効化を許可する。
-        yield return null;
+        // 完了表示を実時間で保持し、遷移先の有効化と初期化は暗転中に行う。
+        yield return new WaitForSecondsRealtime(CompletionWaitSeconds);
+        if (FadeScreen.Instance != null)
+            yield return FadeScreen.Instance.FadeToBlack();
         operation.allowSceneActivation = true;
-        while (!operation.isDone) yield return null;
-        yield return null;
-        overlay.SetActive(false);
-        yield return new WaitForEndOfFrame();
-        ReportLoadTime(scene, Time.realtimeSinceStartupAsDouble - started);
-        isLoading = false;
     }
 
-    /// <summary>ロード開始時の例外を記録し、画面を閉じられるようにする。</summary>
-    static AsyncOperation BeginLoad(string scene)
+    /// <summary>Sliderの設定範囲に合わせて進捗を反映する。</summary>
+    void SetProgress(float progress)
+    {
+        if (progressSlider == null) return;
+        float value = Mathf.Lerp(progressSlider.minValue, progressSlider.maxValue, Mathf.Clamp01(progress));
+        progressSlider.SetValueWithoutNotify(value);
+    }
+
+    /// <summary>読み込み開始時の例外を記録する。</summary>
+    static AsyncOperation TryLoad(string scene)
     {
         try { return SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single); }
         catch (System.Exception error)
@@ -78,83 +138,18 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
         }
     }
 
-    /// <summary>進捗を表示用の範囲に収める。</summary>
-    void SetProgress(float value)
+    /// <summary>目的のシーンが読み込まれたときだけ遷移状態を解除する。</summary>
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        float progress = Mathf.Clamp01(value);
-        progressBar.rectTransform.anchorMax = new Vector2(progress, 1f);
-        progressText.text = $"Loading... {Mathf.RoundToInt(progress * 100f)}%";
-    }
-
-    /// <summary>シーンに依存しない操作遮断付きの表示を作成する。</summary>
-    void CreateOverlay()
-    {
-        overlay = new GameObject("Loading Canvas", typeof(RectTransform), typeof(Canvas),
-            typeof(CanvasScaler), typeof(GraphicRaycaster));
-        overlay.transform.SetParent(transform, false);
-        var canvas = overlay.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 32760;
-        var scaler = overlay.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-
-        var background = CreateImage("Background", overlay.transform, new Color(0.055f, 0.045f, 0.04f, 1f));
-        Stretch(background.rectTransform);
-        var track = CreateImage("Progress Track", background.transform, new Color(0.22f, 0.18f, 0.15f, 1f));
-        SetRect(track.rectTransform, new Vector2(0.5f, 0.44f), new Vector2(520, 12));
-        var fill = CreateImage("Progress", track.transform, new Color(0.94f, 0.65f, 0.27f, 1f));
-        Stretch(fill.rectTransform);
-        progressBar = fill;
-
-        var label = new GameObject("Progress Text", typeof(RectTransform), typeof(Text));
-        label.transform.SetParent(background.transform, false);
-        progressText = label.GetComponent<Text>();
-        progressText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        progressText.fontSize = 32;
-        progressText.alignment = TextAnchor.MiddleCenter;
-        progressText.color = Color.white;
-        progressText.raycastTarget = false;
-        SetRect(progressText.rectTransform, new Vector2(0.5f, 0.52f), new Vector2(600, 60));
-        overlay.SetActive(false);
-    }
-
-    /// <summary>指定色のUI画像を親の下に作成する。</summary>
-    static Image CreateImage(string name, Transform parent, Color color)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-        go.transform.SetParent(parent, false);
-        var image = go.GetComponent<Image>();
-        image.color = color;
-        return image;
-    }
-
-    /// <summary>親の表示領域全体に矩形を広げる。</summary>
-    static void Stretch(RectTransform rect)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-    }
-
-    /// <summary>指定したアンカー位置と大きさに矩形を配置する。</summary>
-    static void SetRect(RectTransform rect, Vector2 anchor, Vector2 size)
-    {
-        rect.anchorMin = rect.anchorMax = anchor;
-        rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = size;
-    }
-
-    /// <summary>開発用ビルドで要求から初回描画終了までの時間を記録する。</summary>
-    static void ReportLoadTime(string scene, double seconds)
-    {
+        if (isLoading && scene.name == LoadingScene)
+        {
+            if (FadeScreen.Instance != null) FadeScreen.Instance.FadeFromBlack();
+            return;
+        }
+        if (!isLoading || scene.name != destination) return;
         if (Application.isEditor || Debug.isDebugBuild)
-            Debug.Log($"SceneLoad {scene}: {seconds * 1000:F1} ms");
-    }
-
-    /// <summary>ロード画面の破棄時に共有参照を解除する。</summary>
-    void OnDestroy()
-    {
-        if (instance == this) instance = null;
+            Debug.Log($"SceneLoad {scene.name}: {(Time.realtimeSinceStartupAsDouble - started) * 1000:F1} ms");
+        ResetRequest();
+        if (FadeScreen.Instance != null) FadeScreen.Instance.FadeFromBlack();
     }
 }
