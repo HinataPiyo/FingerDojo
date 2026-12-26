@@ -1,5 +1,7 @@
 using UnityEngine;
 using System;
+using System.Collections;
+using CombatState;
 using FingerDojo.EnemyAI.Core;
 using FingerDojo.EnemyAI.Data;
 using FingerDojo.EnemyAI.Presentation;
@@ -27,10 +29,13 @@ public sealed class BattleSceneBridge : MonoBehaviour
     float attackTelegraphRemaining;
     bool opponentAttackPending;
     bool opponentTechniqueResolving;
+    bool opponentCounterPending;
+    float opponentCounterDelayRemaining;
     int attackHitsRemaining;
 
     BattleSession battleSession;
     EventSubscriptionScope subscriptions;
+    bool resultPublished;
 
     /// <summary>シーンの参照から新しい試合セッションを生成する。</summary>
     void Awake()
@@ -52,6 +57,7 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// </summary>
     void StartNewMatch()
     {
+        resultPublished = false;
         // 新しいMatchのRootを生成
         int difficultyIndex = Mathf.Clamp((int)EnemyDifficultySelection.Selected, 0, 4);
         DifficultyRules rules = difficultyProfiles != null && difficultyProfiles.Length > difficultyIndex && difficultyProfiles[difficultyIndex] != null
@@ -121,11 +127,6 @@ public sealed class BattleSceneBridge : MonoBehaviour
             h => battleSession.Self.Technique.OnControlDurationChanged += h,
             h => battleSession.Self.Technique.OnControlDurationChanged -= h,
             OnControlDurationChanged);
-        subscriptions.Subscribe<Action<float, float, float>>(
-            h => battleSession.Self.Stats.StaminaChanged += h,
-            h => battleSession.Self.Stats.StaminaChanged -= h,
-            CheckCommandInteraction);
-
         playerCommandInput.Bind(battleSession);
         selfView.Bind(battleSession.Self, battleSession.ActionResolver);
         opponentView.Bind(battleSession.Opponent, battleSession.ActionResolver);
@@ -134,6 +135,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// <summary>イベント購読を逆順に解除し、入力と表示のバインドを外す。</summary>
     void UnbindSession()
     {
+        opponentCounterPending = false;
+        opponentCounterDelayRemaining = 0f;
         subscriptions?.Dispose();
         subscriptions = null;
         playerCommandInput?.Unbind();
@@ -148,13 +151,22 @@ public sealed class BattleSceneBridge : MonoBehaviour
         if (active) qte_FingerStrike.StartQTE();
     }
 
-    /// <summary>指撃QTEの判定確定を受け、指撃の終了要求を試合へ送る。</summary>
-    /// <param name="grade">QTEが確定した評価。現在の戦闘処理では評価を使用しない。</param>
+    /// <summary>指撃QTEの判定確定を受け、演出をImpactへ進める。</summary>
+    /// <param name="grade">QTEが確定した評価。</param>
     void OnFingerStrikeTimingDecided(FingerStrikeQTE.TimingGrade grade)
     {
         if (battleSession.IsMatchEnded) return;
-        if (opponentAI != null && opponentAI.ShouldCounterPlayerAttack())
-            battleSession.RequestAction(CombatantSide.Opponent, StateType.Counter);
+        FingerStrikeTimingGrade combatGrade;
+        switch (grade)
+        {
+            case FingerStrikeQTE.TimingGrade.Bad: combatGrade = FingerStrikeTimingGrade.Bad; break;
+            case FingerStrikeQTE.TimingGrade.Good: combatGrade = FingerStrikeTimingGrade.Good; break;
+            case FingerStrikeQTE.TimingGrade.Great: combatGrade = FingerStrikeTimingGrade.Great; break;
+            default: combatGrade = FingerStrikeTimingGrade.Perfect; break;
+        }
+        battleSession.Self.FingerStrike.SetTimingGrade(combatGrade);
+        // 判定確定までに敵がCounterを開始していなければ、今回の反応要求は失効させる。
+        opponentCounterPending = false;
         battleSession.RequestAction(CombatantSide.Self, StateType.FingerStrike, false);
     }
 
@@ -185,14 +197,28 @@ public sealed class BattleSceneBridge : MonoBehaviour
     void OnControlDurationChanged(float current, float max)
         => qte_Technique.OnControlDurationChanged(current, max);
 
-    void CheckCommandInteraction(float now, float max, float amount)
-        => playerCommandInput.CheckCommandInteraction(now);
-
+    /// <summary>体力が尽きた際に進行中の入力を停止し、勝敗を一度だけ通知する。</summary>
     void OnHealthChanged(float current, float max)
     {
-        if (current > 0f) return;
+        if (current > 0f || resultPublished || !battleSession.IsMatchEnded) return;
+        // HealthChangedは致死ダメージの適用中にも複数の購読先へ届くため、先に確定する。
+        resultPublished = true;
+        opponentAttackPending = false;
+        opponentCounterPending = false;
+        attackHitsRemaining = 0;
+        battleSession.Self.FingerStrike.Cancel();
+        battleSession.Opponent.FingerStrike.Cancel();
         qte_Technique?.StopTechnique();
         if (qte_FingerStrike != null) qte_FingerStrike.gameObject.SetActive(false);
+
+        if (GameManager.Instance == null)
+        {
+            Debug.LogError("勝敗を通知できません。シーンに GameManager を配置してください。", this);
+            return;
+        }
+        // 両者がすでに倒れている場合はプレイヤーの敗北を優先する。
+        if (battleSession.Self.Stats.Health <= 0f) GameManager.Instance.GameOver();
+        else GameManager.Instance.GameClear();
     }
 
     /// <summary>毎フレーム、試合セッションの状態更新を行う。</summary>
@@ -202,18 +228,60 @@ public sealed class BattleSceneBridge : MonoBehaviour
         TickOpponentAI(Time.deltaTime);
     }
 
+    /// <summary>プレイヤーの行動を観測し、敵の反応と煽りへの意欲に反映する。</summary>
     void OnSelfStateChanged(StateType previous, StateType current)
     {
-        if (current == StateType.FingerStrike && previous != StateType.FingerStrike) opponentAI?.RecordPlayerAttack();
+        PlayStateSound(previous, current);
+        if (current == StateType.FingerStrike && previous != StateType.FingerStrike)
+        {
+            opponentAI?.RecordPlayerAttack();
+            var opponent = battleSession.Opponent;
+            opponentCounterPending = opponent.CurrentState == StateType.None
+                && opponentAI != null && opponentAI.ShouldCounterPlayerAttack();
+            if (opponentCounterPending)
+                opponentCounterDelayRemaining = opponentAI.RollReactiveCounterDelay();
+        }
         if (current == StateType.Taunt && previous != StateType.Taunt) opponentAI?.AddTauntThreat();
     }
 
+    /// <summary>敵の行動終了を受け、連続攻撃の予約を更新する。</summary>
     void OnOpponentStateChanged(StateType previous, StateType current)
     {
-        if (current != StateType.FingerStrike) opponentAttackPending = false;
+        PlayStateSound(previous, current);
+        if (current != StateType.FingerStrike)
+        {
+            opponentAttackPending = false;
+            if (previous == StateType.FingerStrike && current == StateType.None && attackHitsRemaining > 0
+                && battleSession != null && !battleSession.IsMatchEnded)
+            {
+                // 連撃は前段のImpactアニメーション完了後にだけ次段を開始する。
+                if (battleSession.RequestAction(CombatantSide.Opponent, StateType.FingerStrike))
+                {
+                    attackHitsRemaining--;
+                    opponentAttackPending = true;
+                    attackTelegraphRemaining = opponentAI.Rules.Telegraph;
+                }
+                else attackHitsRemaining = 0;
+            }
+            else if (previous == StateType.FingerStrike) attackHitsRemaining = 0;
+        }
         if (current != StateType.Technique) opponentTechniqueResolving = false;
     }
 
+    /// <summary>受理された行動の開始と成功、ブレイク成立を一度だけ再生する。</summary>
+    static void PlayStateSound(StateType previous, StateType current)
+    {
+        if (previous == current || AudioManager.Instance == null) return;
+        switch (current)
+        {
+            case StateType.FingerStrike: AudioManager.Instance.FingerStrikeButtonClick(); break;
+            case StateType.Counter: AudioManager.Instance.Counter_Before(); break;
+            case StateType.TechniqueSuccess: AudioManager.Instance.Technique_Success(); break;
+            case StateType.BreakOut: AudioManager.Instance.BreakOut(); break;
+        }
+    }
+
+    /// <summary>敵AIの行動を処理する。</summary>
     void TickOpponentAI(float dt)
     {
         if (battleSession == null || opponentAI == null) return;
@@ -227,23 +295,36 @@ public sealed class BattleSceneBridge : MonoBehaviour
             attackTelegraphRemaining -= dt;
             if (attackTelegraphRemaining <= 0f && opponent.CurrentState == StateType.FingerStrike)
             {
-                opponentAttackPending = false;
                 if (battleSession.RequestAction(CombatantSide.Opponent, StateType.FingerStrike, false))
-                {
                     attackHitsRemaining--;
-                    if (attackHitsRemaining > 0 && opponent.Stats.Health > 0f && opponent.CurrentState == StateType.None && battleSession.RequestAction(CombatantSide.Opponent, StateType.FingerStrike))
-                    { opponentAttackPending = true; attackTelegraphRemaining = opponentAI.Rules.Telegraph; }
-                }
+                opponentAttackPending = false;
             }
             return;
         }
 
-        bool canAct = opponent.CurrentState == StateType.None || opponent.CurrentState == StateType.Hit;
+        // カウンター処理
+        if (opponentCounterPending)
+        {
+            opponentCounterDelayRemaining -= dt;
+            if (opponentCounterDelayRemaining <= 0f)
+            {
+                opponentCounterPending = false;
+                // プレイヤーのQTE判定前だけ反応し、他行動中の敵には割り込ませない。
+                if (self.CurrentState == StateType.FingerStrike && opponent.CurrentState == StateType.None)
+                    battleSession.RequestAction(CombatantSide.Opponent, StateType.Counter);
+            }
+            return;
+        }
+
+        // 敵の行動決定
+        bool canAct = opponent.CurrentState == StateType.None;
         var observation = new OpponentObservation(dt, opponent.Stats.Stamina, opponent.Stats.MaxStamina,
             self.Stats.Stamina, canAct, self.CurrentState == StateType.Taunt,
             self.CurrentState == StateType.Technique, self.CurrentState == StateType.FingerStrike);
         OpponentIntent intent = opponentAI.Decide(observation);
         StateType action;
+
+        // 行動を決定
         switch (intent)
         {
             case OpponentIntent.Attack:
@@ -257,10 +338,37 @@ public sealed class BattleSceneBridge : MonoBehaviour
                 if (!opponentTechniqueResolving && battleSession.RequestAction(CombatantSide.Opponent, StateType.Technique))
                 {
                     opponentTechniqueResolving = true;
-                    if (opponentAI.RollTechnique()) opponent.Technique.Success();
-                    else opponent.Technique.Fail();
+                    StartCoroutine(ResolveOpponentTechnique(opponent));
                 }
                 break;
         }
+    }
+
+    /// <summary>敵Techniqueの4モーションを順に表示し、各モーション後に成功率を判定する。</summary>
+    IEnumerator ResolveOpponentTechnique(CombatantContext opponent)
+    {
+        const float enemyMotionDuration = 0.35f; // Enemy Technique motion clipは約0.333〜0.35秒。
+
+        for (int motionIndex = 0; motionIndex < EnemyTechniqueSequence.MotionCount; motionIndex++)
+        {
+            if (battleSession.IsMatchEnded || opponent.CurrentState != StateType.Technique)
+                yield break;
+
+            opponent.Technique.PlayMotion(motionIndex);
+            yield return new WaitForSeconds(enemyMotionDuration);
+
+            if (battleSession.IsMatchEnded || opponent.CurrentState != StateType.Technique)
+                yield break;
+
+            // 失敗した段で直ちにTechniqueFailへ移り、後続モーションは再生しない。
+            if (!opponentAI.RollTechniqueMotion())
+            {
+                opponent.Technique.Fail();
+                yield break;
+            }
+        }
+
+        if (!battleSession.IsMatchEnded && opponent.CurrentState == StateType.Technique)
+            opponent.Technique.Success();
     }
 }

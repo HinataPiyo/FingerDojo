@@ -2,6 +2,7 @@ namespace CombatState
 {
     using System;
 
+    /// <summary>技の操作、成否、倍率と連撃の状態を管理する。</summary>
     public class Technique
     {
         readonly float duration;
@@ -11,7 +12,6 @@ namespace CombatState
         float maxMultiplier;
         readonly float increaseRatePerSecond;
         bool isActive;
-        public bool CounterWindowOpen { get; private set; }
         public bool AttackSequenceActive { get; private set; }
         public bool IsControlTechnique { get; private set;}
         public event Action TechniqueStarted;
@@ -54,7 +54,6 @@ namespace CombatState
         {
             if (isActive) return;
             isActive = true;
-            CounterWindowOpen = false;
             AttackSequenceActive = false;
             IsControlTechnique = false;
             remaining = duration;
@@ -67,7 +66,13 @@ namespace CombatState
         /// <param name="i">選択したモーション</param>
         public void DecidedMotion(int i)
         {
-            if (isActive && IsControlTechnique) MotionSelected?.Invoke(i);
+            if (isActive && IsControlTechnique) PlayMotion(i);
+        }
+
+        /// <summary>プレイヤー入力または敵AIが選んだモーションをViewへ通知する。</summary>
+        public void PlayMotion(int i)
+        {
+            if (isActive && i >= 0 && i < 4) MotionSelected?.Invoke(i);
         }
 
         /// <summary>
@@ -84,7 +89,6 @@ namespace CombatState
         /// </summary>
         public void Fail()
         {
-            CounterWindowOpen = false;
             AttackSequenceActive = false;
             if (!EndTechnique()) return;
             TechniqueFailed?.Invoke();
@@ -94,7 +98,7 @@ namespace CombatState
         /// <summary>
         /// 技をキャンセルする
         /// </summary>
-        public void Cancel() { CounterWindowOpen = false; AttackSequenceActive = false; EndTechnique(); }
+        public void Cancel() { AttackSequenceActive = false; EndTechnique(); }
 
         /// <summary>
         /// 技を終了する
@@ -120,18 +124,17 @@ namespace CombatState
             if (remaining <= 0f) Fail();
         }
 
+        /// <summary>重複を防ぎながら技の連撃開始を通知する。</summary>
         public void NotifyApplyDamage()
         {
             if (AttackSequenceActive) return;
             AttackSequenceActive = true;
-            CounterWindowOpen = false;
             TechniqueApplyDamage?.Invoke();
         }
-        public void CompleteAttackSequence() { AttackSequenceActive = false; CounterWindowOpen = false; }
-        public void OpenCounterWindow() { if (AttackSequenceActive) CounterWindowOpen = true; }
-        public void CloseCounterWindow() => CounterWindowOpen = false;
+        public void CompleteAttackSequence() { AttackSequenceActive = false; }
 
     #region Tauntによる増加
+        /// <summary>技倍率を初期値へ戻して通知する。</summary>
         public void ResetMultiplierByTaunt()
         {
             Multiplier = minMultiplier;

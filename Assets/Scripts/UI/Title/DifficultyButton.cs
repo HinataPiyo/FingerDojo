@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using FingerDojo.EnemyAI.Core;
 using FingerDojo.EnemyAI.Data;
 
@@ -9,6 +8,7 @@ using FingerDojo.EnemyAI.Data;
 /// </summary>
 public class DifficultyButton : MonoBehaviour
 {
+    /// <summary>難易度ボタンに対応する設定を保持する。</summary>
     [System.Serializable]
     struct DifficultyData
     {
@@ -20,6 +20,7 @@ public class DifficultyButton : MonoBehaviour
     [SerializeField] DifficultyData difficulty;
     Button button;
 
+    /// <summary>難易度ボタンのクリックを登録する。</summary>
     void Awake()
     {
         button = GetComponent<Button>();
@@ -33,6 +34,7 @@ public class DifficultyButton : MonoBehaviour
     {
         int index = Mathf.Clamp(difficulty.difficultyId, 0, 4);
         EnemyDifficultySelection.Selected = (EnemyDifficulty)index;
-        SceneManager.LoadScene("BattleScene");
+        // ビルド設定に登録されたゲームシーン名を共通の遷移処理から取得する。
+        SceneChangeManager.ChangeScene(SceneName.Game);
     }
 }

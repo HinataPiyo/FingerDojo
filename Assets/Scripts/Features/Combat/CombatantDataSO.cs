@@ -3,6 +3,7 @@ using UnityEditor.EditorTools;
 using UnityEngine;
 using UnityEngine.Serialization;
 
+/// <summary>戦闘参加者の設定データをアセットとして保持する。</summary>
 [CreateAssetMenu(fileName = "CombatantData", menuName = "CombatantData")]
 public class CombatantDataSO : ScriptableObject
 {
@@ -12,6 +13,7 @@ public class CombatantDataSO : ScriptableObject
     public CombatantData Data => data;
 }
 
+/// <summary>体力や威力などの戦闘設定を保持する。</summary>
 [System.Serializable]
 public sealed class CombatantData
 {
@@ -26,6 +28,7 @@ public sealed class CombatantData
         public static readonly float TechniqueControlDuration = 1.5f;
     }
 
+    /// <summary>各行動のスタミナ費用を定義する。</summary>
     public static class StaminaCostByAction
     {
         public static readonly float FingerStrike = 5f;

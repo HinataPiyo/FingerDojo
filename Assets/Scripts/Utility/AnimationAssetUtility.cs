@@ -4,8 +4,10 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
+/// <summary>選択したAnimationClipをControllerへ格納するEditor機能を提供する。</summary>
 public static class AnimationClipUtility
 {
+    /// <summary>選択したクリップをControllerへ格納し、参照を更新する。</summary>
     [MenuItem("Assets/Animation/Move Clips To Controller")]
     private static void MoveClipsToController()
     {
@@ -136,6 +138,7 @@ public static class AnimationClipUtility
         return motion;
     }
 
+    /// <summary>選択したサブアセットを削除して保存する。</summary>
     [MenuItem("Assets/Animation/Delete Selected SubAssets")]
     private static void DeleteSubAssets()
     {

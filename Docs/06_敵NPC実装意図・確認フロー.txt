@@ -31,7 +31,7 @@ FingerDojo 敵NPC実装 意図・経緯・接続関係・確認フロー
   1. 敵AIの判断はEnemyAI Coreに分け、既存Combat型を参照せず、BattleSceneBridgeが接続する。
   2. 難易度ボタンの保存IDを読み、五つのProfileからルールを選ぶ。ボタンの表示順から難易度を推測しない。
   3. Enemy TechniqueはQTEなし。四つの成功確率判定を順に行い、最初の失敗で中止する。
-  4. Technique成功後の初撃は即時。Counterの持続は通常の0.3秒。延長なし。
+  4. Technique成功後は0.5秒の演出を行い、その後に初撃を適用。Counterは通常の0.3秒で、初撃時にCounter状態なら成立。
   5. CounterされたTechniqueは通常5連撃を中止し、元の通常一段ダメージの半分を合計とする
      Counter反撃五段を返す。反撃中はCounter不可。
   6. HP 0後にSession・AI・連撃・QTEを止める処理は入っているが、GameManagerのGameClear/
@@ -113,12 +113,12 @@ D-06 Player Tauntの敵への影響
 D-07 Enemy Technique
   回答: 敵もプレイヤーと同じTechniqueGauge規則を使う。敵用QTEは出さず、モーション別
         成功確率で成功/失敗を判断する。別の予兆・成功条件は設けない。
-  反映: Enemy側のTechnique.StartTechnique後、OpponentAIServiceが4回の確率判定を行う。
-        QTE UIへEnemy Techniqueイベントを購読させない。既存Technique.Success/Fail経路を使う。
+  反映: Enemy側のTechnique.StartTechnique後、BridgeがMotion index 0〜3を既存Technique.MotionSelected/View/Animator経路へ順に送り、各モーション約0.35秒後にOpponentAIService.RollTechniqueMotionで判定する。
+        QTE UIへEnemy Techniqueイベントを購読させず、既存Technique.Success/Fail経路を使う。
 
 D-08 Enemy Techniqueの連続判定
   回答: 4判定のうち1つでも失敗したらその時点で残りを中止。
-  反映: EnemyTechniqueSequence.RollFourは失敗判定後にreturn falseし、後続抽選を行わない。
+  反映: EnemyTechniqueSequence.RollMotionを各Animation後に一度呼び、失敗した段でTechnique.Failへ進み、後続Motionを再生/抽選しない。
 
 D-09 Counter境界
   回答: HardはCounter通常候補、Master以上は反応専用でよい。
@@ -136,9 +136,8 @@ D-11 Counter反撃中のCounter
         分岐に通さない。
 
 D-12 反撃ダメージ
-  回答: 反撃5段の合計を、元Techniqueの1段分の0.5倍とする。
-  反映: 元の通常Technique一段ダメージをPower × Technique.Multiplierとし、反撃一段を
-        その10%にする。5段合計は50%。通常Technique一段の計算粒度自体は別途未確定。
+  当初回答: 反撃5段の合計を、元Techniqueの1段分の0.5倍とする。
+  状態: 後続合意D-18で上書き。現行仕様は各段固定1ダメージ、最大5段。
 
 D-13 Enemy Techniqueモーション成功率
   回答: Easy〜Transcendentの各モーション率を0.92 / 0.95 / 0.97 / 0.985 / 0.995で進める。
@@ -150,6 +149,12 @@ D-14 初撃までのCounter受付時間
         Counter成功。Counter延長は不要。
   反映: Technique.SuccessからTechniqueApplyDamageまでの旧0.5秒待ちを外し、成功時に
         初撃処理を直ちに開始する。Counter状態の通常有効時間0.3秒は変更しない。
+
+D-19 Technique中のCounter入力可否とボタン同期
+  回答: プレイヤーが他行動中/Hit中でなく、スタミナが足り、反撃中でなければCounterを押せる。
+        敵Technique中も押下可。通常0.3秒のCounter状態と敵初撃が重なった場合に成立する。
+  反映: CanRequestActionから敵Technique内部のCounterWindow条件を外し、初撃時のCounter状態で
+        成功判定する。Counter反撃ロックの変更時にActionAvailabilityChangedを発行し、ボタンを更新。
   留意: TechniqueSuccess状態のAnimator/状態寿命0.5秒は別に残る。初撃Damageの待ち時間とは
         異なる。画面演出上の順序はUnity Editorで確認が必要。
 
@@ -167,6 +172,21 @@ D-16 Core / Presentationの分離範囲
         型を参照しない。既存Combat全体の移動は今回含めない。
   意図: 既存CombatにUnityEditor参照などがあるため、Combat全体を今まとめてasmdef化するより、
         AIの純粋C#境界を先に作る方が移行リスクが小さい。
+
+D-17 FingerStrikeのImpact / 中断境界 / 入力・Animation管理
+  回答: FingerStrikeはImpact後に必ずDamageを適用する。Startup中の通常被弾はDamageありで攻撃継続。
+        Counter/Break境界は共通表どおり確定。行動中コマンドは押せず、連打は拒否しBufferなし。
+        Animator parameterの単一所有者化はAction phase設計と同時に行う。
+  対象層/目標: Unityroom投稿を想定し、ある程度ゲームに慣れた利用者。試合1〜3分を評価軸とする。
+  初期計測案: 既存Telegraph Easy〜Transcendent 1.40/1.10/0.90/0.80/0.75秒をStartup基準として測定。
+        Counter windowは現行0.30秒を計測開始値とし、RecoveryはAnimation/Combatの実時間を測ってから決定。
+  詳細: Docs/08_戦闘行動フェーズ・Animation状態管理設計.md。
+
+D-18 Technique初撃Counter反撃ダメージとDamageText位置
+  回答: Counter反撃のDamageは各段1固定とし、定数で管理する。
+  反映: `CombatActionResolver.TechniqueCounterRetaliationDamage=1f`を通常の反撃経路と
+        CounterTechnique解決経路で共有。5段は最大各1ダメージ。`DamageKind.CounterTechnique`も
+        ランダムDamageText位置扱いにして、各Damage通知ごとに表示位置を決める。
 
 --------------------------------------------------------------------------------
 3. 添付指示書とゲーム仕様の扱い
@@ -264,7 +284,13 @@ BattleRoot.cs / BattleSession:
   - Opponent向けスタミナ費用倍率を要求受付に適用。
   - OpponentのCombatantContext生成時に最大Stamina、Rest回復、Cost倍率を渡す。
   - Counter要求を反撃5段中に拒否。
-  - Technique AttackSequenceActiveが立ち、Counter窓が閉じた後は追加Counter要求を拒否。
+  - Counterは攻撃側Techniqueの内部窓では受付を制限しない。Counter反撃中のみCounter要求を拒否。
+  - 通常行動開始はSelf/OpponentともCurrentState==Noneに限定。FingerStrike active=falseだけを進行中攻撃の解決要求として例外許可。
+  - 敵攻撃中にプレイヤーAttackへの反応Counterが割り込んでCurrentState/予約攻撃を上書きする経路を遮断。
+  - Self/OpponentのFingerStrike中に通常Damageを受けてもHitへ遷移させず、ダメージのみ適用。攻撃予兆/予約を維持し、Counter等の専用中断ではHit/Breakへ遷移。
+  - FingerStrike中の通常DamageではHitアニメーションを出さず、予兆を維持。FingerStrikeからHitへ中断した場合はStateChangedからHit演出を再生。
+  - Enemy予備動作中の通常Damageは受けるが予約攻撃を継続する仕様。確定方針ではStartup無敵化を採用しない。FingerStrike自身のDamageはImpact後に適用する。FingerStrikePhase/SequenceId、AnimationEvent、共通行動可否の初回実装をDocs/08に記録。
+  - プレイヤーFingerStrike開始時に反応抽選し、成功時は難易度別ランダム遅延を予約。QTE判定前に遅延が満了した場合だけCounter開始し、未発動要求はQTE確定時に破棄。
 
 CombatantContext / CombatStateMachine:
   - Opponentの最大スタミナを倍率適用後に作成。
@@ -277,8 +303,8 @@ CombatantContext / CombatStateMachine:
   - CombatStateMachineにはdurationOverride overloadが残っている。現Counter処理では使用していない。
 
 Technique / Break:
-  - TechniqueにCounterWindowOpen、AttackSequenceActiveの状態を追加。
-  - NotifyApplyDamageを一回だけ受け付け、初撃後の受付状態を閉じる。
+  - TechniqueのAttackSequenceActiveで成功連撃の重複開始を防ぐ。
+  - Counter受付可否はTechnique側window flagに依存せず、初撃時の防御側Counter状態で判定。
   - BreakCountDownは既に0以下ならイベントを再発行しない。
   - Self / OpponentのCombatantData asset BreakCountを2から3へ変更。
 
@@ -392,7 +418,7 @@ EnemyAI.Data:
 
 EnemyAI.Presentation:
   - OpponentAIServiceでDecisionEngine、TechniqueSequence、PatternTrackerを組み立てる。
-  - Decide、Tick、RecordPlayerAttack、AddTauntThreat、RollTechnique、
+  - Decide、Tick、RecordPlayerAttack、AddTauntThreat、RollTechniqueMotion、
     RollDoubleAttack、ShouldCounterPlayerAttackを提供する。
   - Unity MonoBehaviourやCombat型は持たない。Scene接続はBridge側。
 
@@ -411,8 +437,8 @@ Combat:
 5.3 どこまでが現時点で保証されるか
   AIが出したIntentが必ず受理されるわけではない。RequestActionが最終拒否できる。
   受理された後の全状態遷移は、Session内に完全な許可テーブルがあるわけではない。
-  通常行動の同フレーム競合はすべてActionSequenceIdで保護されるわけではない。
-  連撃はAttackSequenceActive等のboolとCoroutineで保護し、汎用SequenceIdは未実装。
+  FingerStrikeはPhase/SequenceIdでImpact/完了eventを保護する。全行動に共通する汎用ActionSequenceIdではない。
+  Technique連撃など既存処理は専用Active状態/Coroutineで保護する。全Actionのevent順序統一は未実装。
   Event queueによる全イベントの順序制御は未実装。
 
 --------------------------------------------------------------------------------
@@ -444,7 +470,7 @@ Combat:
   2. どちらかのHPが0ならSession.TickもAI Tickも止める。
   3. PlayerPatternTrackerの時間窓を進める。
   4. OpponentのAttack予兆が進行中ならAI再抽選しない。
-  5. CanActはOpponent.CurrentStateがNoneまたはHitの場合のみtrue。
+  5. CanActはOpponent.CurrentStateがNoneの場合だけtrue。他行動中はIntentを実行しない。
   6. OpponentObservationを作成。
   7. OpponentDecisionEngine.Decide。
   8. Intentを共通RequestActionへ一度送る。拒否ならAI側の副作用でCostを引かない。
@@ -463,7 +489,7 @@ Combat:
   - Rest強制の基準は通常指撃Cost相当の一つの閾値で、各ActionごとのCost表とは同じではない。
   - 通常の重み抽選Intentが不足Staminaで拒否された場合、次の判断待ちまで再要求しない。
   - ただしPlayer Technique優先Attackは判断待ちを通らず、Cost不足でも毎Frame再要求しうる。
-  - すべての状態に対する共通ActionEligibility表は未実装。
+  - Self/Opponentの通常コマンドについてBattleSession.CanRequestActionを共通受付規則として実装。全状態・DamageKindを列挙したデータ駆動Eligibility表は未実装。
 
 6.3 敵通常Attack
 
@@ -472,29 +498,27 @@ Combat:
 3. 受理ならCostを払い、Opponent.CurrentStateをFingerStrikeにする。
 4. OpponentViewが共通FingerStrikeイベント/Stateを受ける。
 5. BridgeはProfileのTelegraph秒を待つ。敵にPlayer向け指撃QTEを表示しない。
-6. 予兆後にRequestAction(Opponent, FingerStrike, active:false)。
-7. SessionがFingerStrike hitをCombatActionResolverへ流す。
-8. 防御側Counter状態なら通常Counter。なければ通常ダメージ。
-9. Hit/KO/Breakは共通Combat経路。
+6. 予兆後にRequestAction(Opponent, FingerStrike, active:false)を送り、Impactフェーズを要求する。ここではダメージを適用しない。
+7. CombatantViewがAnimatorへImpact専用Triggerを送り、Impact AnimationEvent relayが`FingerStrike.CommitImpact`を呼ぶ。
+8. Sessionが一度だけCombatActionResolverへ流す。防御側Counter状態なら通常Counter。なければ通常ダメージ。
+9. Impact Animation完了AnimationEventでSequenceを完了し、まだFingerStrike状態ならNoneへ戻す。KO/Counter/Break等で中断済みなら古いEventは無視される。
 
 6.4 Player通常Attackへの敵Counter反応
 
 1. Player FingerStrike開始StateをPatternTrackerへ記録。
-2. Player FingerStrikeQTEのTimingDecided callbackが来る。
-3. IsMatchEndedであればここで中止。
-4. ShouldCounterPlayerAttackで反応Counterを抽選。
-5. Master/Transcendentかつ直近4秒で3回以上のPlayer Attackなら必ずCounterを試みる。
-6. それ以外はProfile ReactiveCounterChanceで抽選。
-7. Counter要求をOpponentへ先に送り、受理されたら敵Counter状態を開始・Costを消費。
-8. 続けてSelf FingerStrike active:falseを要求。
-9. Hit resolverはdefenderがCounter状態なら初撃通常DamageをCounter処理へ置換。
-10. Counter時間0.3秒を使用。QTE開始時ではなく命中直前に発動するため、短い有効時間と同期。
+2. EnemyがNoneで反応Counter抽選に当たった場合、難易度別ランダム遅延を予約する。
+3. Master/Transcendentかつ直近4秒で3回以上のPlayer Attackなら反応抽選は必ず通るが、開始時刻はランダム遅延のまま。
+4. Bridge.Updateで遅延を進め、満了時にPlayerがFingerStrike中、EnemyがNoneの場合だけCounterを要求する。
+5. Player FingerStrikeQTEのTimingDecided callbackでは未発動予約を破棄してからSelf FingerStrike active:falseを要求し、Impactへ進める。
+6. Player AnimatorのImpact AnimationEventがダメージを確定する。Hit resolverはdefenderがCounter状態なら初撃通常DamageをCounter処理へ置換。
+7. Counter状態0.3秒の間にQTE停止時刻が入ればCounter成立。範囲外なら通常Hit。
 
 注意:
   - Counter要求が状態/Cost/MatchEndedにより拒否されることはある。反応確率100%を
     「常にCounterが成立する」と読み替えない。
   - Master/Transcendentの反復成立後も、同じ命中callbackから複数Counterを出さない。
-  - FingerStrikeQTEのgradeは現Combat処理のDamage量を変えない。
+  - FingerStrikeQTEのgradeを攻撃単位で保持し、Bad=1、Perfect=Powerの間を3等分する。
+    Power=10ならBad/Good/Great/Perfectは1/4/7/10。敵はQTEなしでPowerを使用。
 
 6.5 Player Tauntによる攻撃意欲
 
@@ -529,13 +553,14 @@ Combat:
 2. Session.RequestAction(Opponent, Technique)で共通Cost/Stateを処理。
 3. Technique.StartTechniqueはOpponent側の共通状態を開始する。
 4. BridgeはEnemy Technique QTEを開始しない。
-5. AIService.RollTechniqueは同じDifficultyのMotionSuccess率を4回独立判定。
-6. 最初の失敗でTechnique.Fail。共通TechniqueFailed→OnTechniqueMiss→BreakCountDown。
-7. 4成功ならTechnique.Success。Common TechniqueSuccess stateへ移行し、TechniqueApplyDamageを即時通知。
-8. OnTechniqueHit coroutineは初撃を直ちに解決する。
-9. 初撃対象がCounterなら通常5段をすべて中止し、Counter反撃五段へ分岐。
-10. 初撃Counterなしなら各段Damage適用。2段目以後は0.05秒間隔。
-11. 5段終了、Break/KO条件後にGaugeを現Runtime規則どおり処理する。
+5. Bridgeはindex 0,1,2,3をOpponent.Technique.PlayMotionへ渡す。ViewがAnimatorのMotion intへ反映し、Enemy Controllerは各indexに対応する専用Enemy_Technique_Motion_0〜3 state/clipを使う。Motion=3はEnemy_Technique_Motion_3.animへ接続し、FingerStrikeStandbyは流用しない。
+6. 各Motion clip相当の約0.35秒を表示してから、AIService.RollTechniqueMotionで現在段の成功率を判定。
+7. 最初の失敗で後続Motionを中止し、Technique.Fail。共通TechniqueFailed→OnTechniqueMiss→BreakCountDown。
+8. 4成功ならTechnique.Success。Common TechniqueSuccess stateへ移行し、TechniqueApplyDamageを通知。
+9. 0.5秒のSuccess演出待機後、OnTechniqueHit coroutineが初撃を解決する。
+10. 初撃対象がCounterなら通常5段をすべて中止し、Counter反撃五段へ分岐。
+11. 初撃Counterなしなら各段Damage適用。2段目以後は0.05秒間隔。
+12. 5段終了、Break/KO条件後にGaugeを現Runtime規則どおり処理する。
 
 確率初期値と成功率:
   一モーション成功率 p
@@ -552,31 +577,30 @@ Combat:
 Counter成立条件:
   - TechniqueApplyDamageが開始した瞬間にdefender.CurrentState == Counter。
   - hitIndex 0でだけ確認。
-  - 初撃解決後はAttackSequenceActive=true / CounterWindowOpen=falseとなる。
-  - Counter要求はBattleSessionで拒否され、後段を見てからCounterできない。
-  - Counter状態有効時間は0.3秒。Technique成功後にCounter時間を延長しない。
+  - AttackSequenceActiveは成功連撃の重複開始防止に使い、Counter押下可否には使わない。
+  - Counter要求は初撃後もプレイヤーがアイドルなら可能だが、通常5段目以降に成立する判定はない。
+  - Counter状態有効時間は0.3秒。初撃時に状態が残っている場合だけCounter成立。
+  - Counter反撃の最中だけCounterRetaliationActiveでCounterを拒否し、フラグ変化をUIへ通知。
 
 成立時の処理順:
   1. Technique通常初撃Damageを適用しない。
   2. attacker/defender双方CounterRetaliationActive=true。
   3. Counter成功通知。
   4. Technique発動者BreakCountを一度減らす。
-  5. 元のCasterを対象にCounterTechnique Damageを五段。
-  6. 反撃一段 = original Technique one hit damage × 0.1。
-  7. 合計 = original single hit × 0.5。
+  5. 元のCasterを対象にCounterTechnique Damageを最大五段。
+  6. 反撃一段 = `CombatActionResolver.TechniqueCounterRetaliationDamage`（固定1）。
+  7. 最大5段の合計は5。途中KOなら残りの反撃段を中止。
   8. 各反撃段間0.05秒。
   9. 反撃段はOnFingerStrikeHitやCounter判定へ戻らない。
  10. CounterRetaliationActiveを解除し、CasterのTechnique sequenceを完了。
 
 式:
-  OriginalSingleHit = max(0, Caster.Data.Power × Caster.Technique.Multiplier)
-  CounterTechniqueHit = OriginalSingleHit × 0.1
-  FiveHitCounterTotal = CounterTechniqueHit × 5 = OriginalSingleHit × 0.5
+  CounterTechniqueHit = CombatActionResolver.TechniqueCounterRetaliationDamage = 1
+  FiveHitCounterTotal = CounterTechniqueHit × applied hit count (maximum 5)
 
 注意:
-  - 倍率が各Technique段のダメージという現行Runtimeを基準にした式。
-  - もし通常5連撃を「倍率は5段合計」と後で確定する場合、本Counter式と共通Damage式を
-    併せて見直す必要がある。
+  - Counter反撃は通常Techniqueの威力/倍率に連動しない固定値。
+  - `DamageKind.CounterTechnique`の各Damage通知は、DamageText位置を個別にランダム化する。
   - BreakCountが0に達してBreakOutへ入っても、既に開始したCounter五段の継続仕様は
     現在のCoroutine実装に依存する。検証項目に含める。
 
@@ -638,7 +662,7 @@ OpponentAI.cs:
   PlayerPatternTracker:
     Player Attack timestampを4秒窓に保管し、3件以上をRepeatingとする。
   EnemyTechniqueSequence:
-    同一chanceを4回独立抽選、失敗即終了。
+    MotionCount=4。同一chanceを各Motion後に独立抽選、失敗即終了。
   OpponentDecisionEngine:
     Threat増減、Technique中Attack優先、判断待ち、低Stamina時Rest、重み抽選。
 
@@ -654,6 +678,9 @@ EnemyAIDifficulty.cs:
     1.40 / 1.10 / 0.90 / 0.80 / 0.75秒。
   ReactiveCounterChance:
     0.25 / 0.35 / 0.65 / 0.20 / 0.25。
+  ReactiveCounterDelayMin / Max:
+    Easy 0.12〜0.90 / Normal 0.10〜0.80 / Hard 0.08〜0.70 /
+    Master 0.06〜0.65 / Transcendent 0.05〜0.60秒。一様抽選し、QTE判定確定時に未発動なら破棄。
   TechniqueMotionSuccess:
     0.92 / 0.95 / 0.97 / 0.985 / 0.995。
   DoubleAttackChance:
@@ -779,7 +806,8 @@ Scene参照中のSelf/Opponent CombatantData asset:
   - 4判定の最初の失敗で中止。
   - 技初撃だけCounter判定、後段Counter不可。
   - Counter反撃中の再Counter不可。
-  - 反撃合計は通常Technique一段値の0.5倍。
+  - Counter反撃は各段固定1ダメージ、最大5段。定数`TechniqueCounterRetaliationDamage`を使用。
+  - CounterTechnique DamageTextは各段でランダム位置。
   - 初撃は即時、Counterは0.3秒のまま。
   - Hard通常Counter、Master/Transcendent通常抽選Counterなし。
   - Player TauntがEnemy threatを上げる。
@@ -918,7 +946,7 @@ R-15 Technique優先時の不足Cost再要求
   - 03_技術設計.mdの初撃反撃倍率未決は、利用者回答で合意済みになった。
     通常TechniqueのDamage粒度など他の未決と切り分ける。
   - 04_敵設計.md / 05_敵NPCロジック詳細設計.mdは一部実装進捗を反映したが、
-    Phase記載や「設計案」「実装未接続」が現在コードの実態と一致するか再確認する。
+    Phase記載や「設計案」「実装未接続」が現在コードの実態と一致するか再確認する。FingerStrike初回実装とAnimator eventはDocs/08へ反映済み。
   - 変更仕様02本文は元文書として未決項目を残す。後から会話で決まった項目は本書・02〜05で
     「後続合意」として補記し、原本の歴史的記述そのものと混同しない。
   - 01_企画概要.mdは難易度曲線・テスト未実施という注意が残る。これは今も正しい。
@@ -963,7 +991,7 @@ GATE 3: Combatルール
   [ ] CounterはQTE結果callbackで攻撃解決直前に試す。
   [ ] Technique成功時は初撃即時。Counter状態が残る0.3秒内に初撃が来れば成立。
   [ ] Technique初撃未Counter後は2〜5段へCounterできない。
-  [ ] Counter反撃五段は元の通常一段値の合計0.5倍、各段10%。
+  [ ] Counter反撃は各段固定1ダメージ、最大5段。DamageText位置が段ごとにランダム。
   [ ] 反撃五段中はCounter不可。
   [ ] 通常5段Damageの倍率粒度は現Runtimeの各段適用を維持するか、別途決める。
   完了条件: 仕様02の確定事項と未決事項を混ぜない。
@@ -1048,7 +1076,7 @@ P1: 共通ルールを完成
   3. Counter/Technique/Rest/Taunt中の被弾状態遷移をPlayer/Opponent共有で実装。
   4. MatchEndedを一度だけ通知しGameManager/UIへ橋渡し。
   5. 二段Attackを独立二回Costにするか、一回のComposite costにするか確定。
-  6. Animation event/Coroutine/Session lifetimeをActionSequenceIdで保護するか決定。
+  6. FingerStrikeはSequenceIdで保護済み。Technique等を含む全ActionのAnimation event/Coroutine/Session lifetimeを共通ActionSequenceIdへ統合するか判断。
   7. CombatantDataSOのTechniqueMinMultiplier fallback 0.1とScene asset 0.25を統一。
 
 P2: Core品質と可観測性
@@ -1108,7 +1136,8 @@ Technique成功確率           Difficulty assets / EnemyTechniqueSequence      
 Counter通常候補境界         DifficultyRules.CounterAsNormalAction              Hardだけ候補
 Counter反応                 OpponentAIService.ShouldCounterPlayerAttack        Player damage直前
 初撃Counter一回             Technique.AttackSequenceActive / Resolver          2段以後拒否
-反撃5段合計0.5              CombatActionResolver / CombatResolver             各10%、合計50%
+反撃Damage=1固定            CombatActionResolver.TechniqueCounterRetaliationDamage  各段1、最大5段
+反撃DamageText位置          CombatantStats/CombatantView                     各Damage通知でランダム化
 反撃Counter不可             CombatantContext/Session flags                    sequence全体で要求拒否
 BreakCount 3                Self/Opponent CombatantData assets / Break         0停止、Reset、二重イベント
 KO停止                      BattleSession / Context / Bridge / Resolver       HP0、後続停止

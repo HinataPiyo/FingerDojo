@@ -32,6 +32,7 @@ public sealed class CombatStateMachine
     public bool TryTransitionTo(StateType next)
         => TryTransitionTo(next, durationFor(next));
 
+    /// <summary>遷移条件を確認し、状態と経過時間を更新して通知する。</summary>
     public bool TryTransitionTo(StateType next, float durationOverride)
     {
         if (CurrentState == next) return false;

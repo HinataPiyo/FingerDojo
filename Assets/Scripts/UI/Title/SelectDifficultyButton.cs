@@ -1,10 +1,12 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>難易度選択画面を開くボタンを管理する。</summary>
 public class SelectDifficultyButton : MonoBehaviour
 {
     Button button;
 
+    /// <summary>難易度選択ボタンのクリックを登録する。</summary>
     void Start()
     {
         button = GetComponent<Button>();

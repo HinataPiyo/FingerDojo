@@ -1,5 +1,6 @@
 using UnityEngine;
 
+/// <summary>タグで検索できる効果音とBGMを保持する。</summary>
 [CreateAssetMenu(fileName = "AudioListSO", menuName = "AudioListSO")]
 public class AudioListSO : ScriptableObject
 {

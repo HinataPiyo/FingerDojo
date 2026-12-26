@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
+/// <summary>技の見本表示、入力順と成否判定を管理する。</summary>
 [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
 public partial class TechniquteQTE : MonoBehaviour
 {
@@ -26,6 +27,7 @@ public partial class TechniquteQTE : MonoBehaviour
     Coroutine showExample;
 
 
+    /// <summary>技ボタンと表示用のCanvasGroupを取得する。</summary>
     void Awake()
     {
         buttons = parent.GetComponentsInChildren<Button>();
@@ -34,11 +36,13 @@ public partial class TechniquteQTE : MonoBehaviour
         IsShow(false);
     }
 
+    /// <summary>ボタンの購読を解除する。</summary>
     void OnDestroy()
     {
         ClearButtonHandlers();
     }
 
+    /// <summary>ボタンを並べ替え、入力判定と表示を準備する。</summary>
     void Initialize()
     {
         durationSlider.RefreshSetSliderUI(0,1);

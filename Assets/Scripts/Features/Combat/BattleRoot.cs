@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 
+/// <summary>戦闘参加者の陣営を表す。</summary>
 public enum CombatantSide { Self, Opponent }
+/// <summary>戦闘参加者の現在の行動状態を表す。</summary>
 public enum StateType { None = -1, Hit, FingerStrike, Counter,  CounterSuccess, BreakOut, Rest, Taunt, Technique, TechniqueSuccess, TechniqueFail }
 
 /// <summary>
@@ -23,44 +25,73 @@ public class BattleSession
         Self = new CombatantContext(CombatantSide.Self, self);
         Opponent = new CombatantContext(CombatantSide.Opponent, opp, opponentStaminaMaxMultiplier, opponentRestMultiplier, opponentStaminaCostMultiplier, opponentRestHealthMultiplier);
         OpponentStaminaCostMultiplier = Math.Max(0f, opponentStaminaCostMultiplier);
+        Self.FingerStrike.ImpactResolved += () => { if (!IsMatchEnded) ActionResolver.OnFingerStrikeHit(Self, Opponent); };
+        Opponent.FingerStrike.ImpactResolved += () => { if (!IsMatchEnded) ActionResolver.OnFingerStrikeHit(Opponent, Self); };
+        Self.FingerStrike.SequenceCompleted += () => CompleteFingerStrike(Self);
+        Opponent.FingerStrike.SequenceCompleted += () => CompleteFingerStrike(Opponent);
         Self.Technique.TechniqueApplyDamage += () => startCoroutine(ActionResolver.OnTechniqueSuccessSequence(Self, Opponent));
         Self.Technique.TechniqueFailed += () => ActionResolver.OnTechniqueMiss(Self);
         Opponent.Technique.TechniqueApplyDamage += () => startCoroutine(ActionResolver.OnTechniqueSuccessSequence(Opponent, Self));
         Opponent.Technique.TechniqueFailed += () => ActionResolver.OnTechniqueMiss(Opponent);
     }
 
+    /// <summary>指定した陣営の戦闘モデルを取得する。</summary>
     public CombatantContext Get(CombatantSide side) => side == CombatantSide.Self ? Self : Opponent;
+
+    /// <summary>UI表示とRequestActionが共有する行動受付条件。</summary>
+    public bool CanRequestAction(CombatantSide actor, StateType action, bool active = true)
+    {
+        if (IsMatchEnded) return false;
+        var combatant = Get(actor);
+        var opponent = Get(actor == CombatantSide.Self ? CombatantSide.Opponent : CombatantSide.Self);
+
+        if (action == StateType.FingerStrike && !active)
+            return combatant.CurrentState == StateType.FingerStrike
+                && combatant.FingerStrike.IsSequenceActive
+                && !combatant.FingerStrike.IsImpactRequested;
+        if (action == StateType.Counter && (combatant.CounterRetaliationActive || opponent.CounterRetaliationActive)) return false;
+        if (combatant.CurrentState != StateType.None) return false;
+
+        switch (action)
+        {
+            case StateType.FingerStrike:
+            case StateType.Counter:
+            case StateType.Rest:
+            case StateType.Taunt:
+            case StateType.Technique:
+                break;
+            default:
+                return false;
+        }
+
+        float cost = GetStaminaCost(action) * (actor == CombatantSide.Opponent ? OpponentStaminaCostMultiplier : 1f);
+        return combatant.Stats.Stamina >= cost;
+    }
 
     /// <summary>
     /// requestされた行動を処理する
     /// </summary>
     public bool RequestAction(CombatantSide actor, StateType action, bool active = true)
     {
-        if (IsMatchEnded) return false;
         var combatant = Get(actor);
-        var opponent = Get(actor == CombatantSide.Self ? CombatantSide.Opponent : CombatantSide.Self);
-        if (action == StateType.Counter && (combatant.CounterRetaliationActive || opponent.CounterRetaliationActive)) return false;
-        if (action == StateType.Counter && opponent.Technique.AttackSequenceActive && !opponent.Technique.CounterWindowOpen) return false;
         if (action == StateType.FingerStrike && !active)
         {
-            if (combatant.CurrentState != StateType.FingerStrike) return false;
-            combatant.FingerStrike.Notify(false);
-            combatant.TryTransitionTo(StateType.None);
-            ActionResolver.OnFingerStrikeHit(combatant, Get(actor == CombatantSide.Self ? CombatantSide.Opponent : CombatantSide.Self));
-            return true;
+            if (!CanRequestAction(actor, action, false)) return false;
+            return combatant.FingerStrike.RequestImpact();
         }
 
-        if (combatant.CurrentState == StateType.Rest || combatant.CurrentState == StateType.BreakOut) return false;
+        // PlayerCommandInputはNone以外を行動中として扱う。AI経由も同じ制約にし、
+        // 攻撃予兆中などに別行動で現在状態を上書きできないようにする。
+        if (!CanRequestAction(actor, action)) return false;
         // 行動ごとのコストを実行前に確認し、受理できる行動だけスタミナを消費する。
         float staminaCost = GetStaminaCost(action) * (actor == CombatantSide.Opponent ? OpponentStaminaCostMultiplier : 1f);
-        if (combatant.Stats.Stamina < staminaCost) return false;
         switch (action)
         {
             case StateType.FingerStrike:
                 if (combatant.CurrentState == StateType.FingerStrike) return false;
                 if (!combatant.TryTransitionTo(action)) return false;
                 combatant.Stats.ApplyDecreaseStamina(staminaCost);
-                combatant.FingerStrike.Notify(true);
+                combatant.FingerStrike.Begin();
                 return true;
             case StateType.Rest:
                 combatant.TryTransitionTo(action);
@@ -105,10 +136,18 @@ public class BattleSession
         }
     }
 
+    /// <summary>両者の戦闘状態を経過時間分進める。</summary>
     public void Tick(float deltaTime)
     {
         if (IsMatchEnded) return;
         Self.Tick(deltaTime);
         Opponent.Tick(deltaTime);
+    }
+
+    /// <summary>指撃が継続中なら完了状態へ戻す。</summary>
+    void CompleteFingerStrike(CombatantContext combatant)
+    {
+        if (combatant.CurrentState == StateType.FingerStrike)
+            combatant.TryTransitionTo(StateType.None);
     }
 }

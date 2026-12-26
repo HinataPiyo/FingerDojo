@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>値の表示と補助スライダーの追従を管理する。</summary>
 public class SliderController : MonoBehaviour
 {
     [SerializeField] Slider frontSlider;
@@ -17,6 +18,7 @@ public class SliderController : MonoBehaviour
     float befor;
     WaitForSeconds updateWait;
 
+    /// <summary>補助スライダーの待機時間を準備する。</summary>
     void Awake()
     {
         updateWait = new WaitForSeconds(updateWaitTime);

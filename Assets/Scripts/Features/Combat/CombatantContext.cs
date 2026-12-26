@@ -27,8 +27,21 @@ public sealed class CombatantContext
 
     public CombatStateMachine StateMachine { get; }
     public StateType CurrentState => StateMachine.CurrentState;
-    public bool CounterRetaliationActive { get; set; }
+    bool counterRetaliationActive;
+    /// <summary>反撃連撃中の再Counter禁止状態を保持し、変更を通知する。</summary>
+    public bool CounterRetaliationActive
+    {
+        get => counterRetaliationActive;
+        set
+        {
+            if (counterRetaliationActive == value) return;
+            counterRetaliationActive = value;
+            ActionAvailabilityChanged?.Invoke();
+        }
+    }
     public float StaminaCostMultiplier { get; }
+    /// <summary>状態遷移以外で行動受付条件が変化したときに通知する。</summary>
+    public event Action ActionAvailabilityChanged;
 
     public event Action<StateType, StateType> StateChanged
     {
@@ -36,9 +49,12 @@ public sealed class CombatantContext
         remove => StateMachine.StateChanged -= value;
     }
 
+    /// <summary>戦闘状態の遷移を要求する。</summary>
     public bool TryTransitionTo(StateType state) => StateMachine.TryTransitionTo(state);
+    /// <summary>戦闘状態の遷移を要求する。</summary>
     public bool TryTransitionTo(StateType state, float durationOverride) => StateMachine.TryTransitionTo(state, durationOverride);
 
+    /// <summary>状態に対応する継続時間を返す。</summary>
     float GetDuration(StateType command)
     {
         switch (command)
@@ -55,6 +71,7 @@ public sealed class CombatantContext
         }
     }
 
+    /// <summary>戦闘データから能力値と行動状態を初期化する。</summary>
     public CombatantContext(CombatantSide side, CombatantData data, float staminaMaximumMultiplier = 1f, float restMultiplier = 1f, float staminaCostMultiplier = 1f, float restHealthMultiplier = 1f)
     {
         Side = side;
@@ -77,6 +94,7 @@ public sealed class CombatantContext
         StateMachine.StateChanged += OnStateChanged;
     }
 
+    /// <summary>技成功状態へ移行し、連撃開始を通知する。</summary>
     void OnTechniqueSucceeded()
     {
         if (TryTransitionTo(StateType.TechniqueSuccess))
@@ -84,44 +102,70 @@ public sealed class CombatantContext
             Technique.NotifyApplyDamage();
         }
     }
+    /// <summary>技失敗状態へ移行する。</summary>
     void OnTechniqueFailed() => TryTransitionTo(StateType.TechniqueFail);
 
+    /// <summary>状態を離れた行動の予約や表示を解除する。</summary>
     void OnStateChanged(StateType previous, StateType current)
     {
+        // 攻撃中にCounter/Break/Hit等へ遷移した場合は、遅れて届くImpact通知を無効化する。
+        // 通常の完了遷移(FingerStrike -> None)はSequenceCompletedが先に無効化する。
+        if (previous == StateType.FingerStrike && current != StateType.FingerStrike && FingerStrike.IsSequenceActive)
+            FingerStrike.Cancel();
+
         // Rest を時間満了以外の理由で離れた場合も、View 側の Rest 表示を解除する。
         // 被弾による Hit 遷移では Rest の満了処理が実行されなくなるため、状態遷移時に終了通知する。
         if (previous == StateType.Rest && current != StateType.Rest)
             Rest.StopRest();
 
+        // Tauntの終了通知は満了/被弾など終了理由に依存させず、状態を離れる出口で一度だけ送る。
+        if (previous == StateType.Taunt && current != StateType.Taunt)
+            Taunt.StopTaunt();
+
+        // Counterが時間満了前にHit等で中断された場合も、受付状態と表示を閉じる。
+        if (previous == StateType.Counter && current != StateType.Counter)
+            Counter.CounterFail();
+
         // 一旦、攻撃を受けても中断しない
         // if (previous == StateType.Technique) Technique.Cancel();
     }
 
+    /// <summary>被弾時の休憩表示と致死時の演出を整理する。</summary>
     void OnDamageTaken(float amount, bool isRandomPosition)
     {
         // Technique 系など、Hit 状態へ遷移しないダメージでも Rest 表示を終了する。
         if (CurrentState == StateType.Rest)
             Rest.StopRest();
+
+        // KO後はBattleSession.Tickが止まるため、状態遷移を伴わない致死ダメージでも表示を解除する。
+        if (Stats.Health <= 0f)
+        {
+            Taunt.StopTaunt();
+            Counter.CounterFail();
+        }
     }
 
+    /// <summary>ブレイク成立時の費用と状態遷移を処理する。</summary>
     void PublishBreakOut(bool active)
     {
         // ブレイク成立時に定義済みコストを消費してから BreakOut 状態へ移行する。
         if (active)
         {
+            CombatEffects.Play(CombatEffectCue.BreakOut);
             Stats.ApplyDecreaseStamina(CombatantData.StaminaCostByAction.Break * StaminaCostMultiplier);
             TryTransitionTo(StateType.BreakOut);
         }
         else TryTransitionTo(StateType.None);
     }
 
+    /// <summary>時間満了した状態の終了処理を通知する。</summary>
     void OnStateExpired(StateType state)
     {
         if (state == StateType.BreakOut) Break.ResetBreakCount();
-        else if (state == StateType.Taunt) Taunt.StopTaunt();
         else if (state == StateType.Counter) Counter.CounterFail();
     }
 
+    /// <summary>回復、技操作、煽りと状態時間を更新する。</summary>
     public void Tick(float dt)
     {
         if (Stats.Health <= 0f) return;
@@ -162,6 +206,7 @@ public sealed class CombatantContext
         public event Action<float, bool> DamageTaken; // 実際に受けたダメージ量
         public event Action<float, float, float> StaminaChanged; // (current, max)
 
+        /// <summary>体力、スタミナと休憩回復率を初期化する。</summary>
         public CombatantStats(float maxHealth, float maxStamina, float restHealthRatePerSecond, float restStaminaRatePerSecond)
         {
             MaxHealth = maxHealth;
@@ -172,6 +217,7 @@ public sealed class CombatantContext
             RestStaminaRatePerSecond = restStaminaRatePerSecond;
         }
 
+        /// <summary>実際に減った体力を通知し、被弾イベントを発行する。</summary>
         public void ApplyDamage(float amount, DamageKind kind)
         {
             if (amount <= 0f || Health <= 0f) return;
@@ -182,10 +228,11 @@ public sealed class CombatantContext
 
             HealthChanged?.Invoke(Health, MaxHealth);
             
-            bool isRandomPosition = kind == DamageKind.Technique;
+            bool isRandomPosition = kind == DamageKind.Technique || kind == DamageKind.CounterTechnique;
             DamageTaken?.Invoke(actualDamage, isRandomPosition);
         }
 
+        /// <summary>スタミナを減らして変更を通知する。</summary>
         public void ApplyDecreaseStamina(float amount)
         {
             Stamina = Math.Max(0f, Stamina - amount);

@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 
+/// <summary>戦闘モデルの変化をアニメーションとUIへ反映する。</summary>
 public class CombatantView : MonoBehaviour
 {
     [SerializeField] Animator anim;
@@ -12,6 +13,15 @@ public class CombatantView : MonoBehaviour
     [Header("UI Callback")]
     [SerializeField] float offsetRange = 1f;
     [SerializeField] UnityEvent<Vector2, float> onApplyDamageUI;
+    [SerializeField] UnityEvent<Vector2> onMissUI;
+
+    [Header("Hit Effect")]
+    [SerializeField] GameObject effect_Hit;
+
+    [Header("Technique Effect")]
+    [SerializeField] GameObject effect_Technique;
+    [SerializeField] Transform pos_Effect_Technique;
+    [SerializeField] GameObject text_Technique;
 
     [Header("Rest Effect")]
     [SerializeField] GameObject effect_Rest;
@@ -23,8 +33,12 @@ public class CombatantView : MonoBehaviour
 
     [Header("Break Effect")]
     [SerializeField] TextMeshProUGUI text_BreakCount;
+    [SerializeField] GameObject text_BreakOut;
+    [SerializeField] GameObject effect_Break;
+
     CombatantContext context;
     CombatActionResolver resolver;
+    FingerStrikeImpactRelay fingerStrikeImpactRelay;
     EventSubscriptionScope subscriptions;
 
 
@@ -40,12 +54,21 @@ public class CombatantView : MonoBehaviour
         this.context = context;
         this.resolver = resolver;
         subscriptions = new EventSubscriptionScope();
+        fingerStrikeImpactRelay = anim.GetComponent<FingerStrikeImpactRelay>();
+        if (fingerStrikeImpactRelay == null) fingerStrikeImpactRelay = anim.gameObject.AddComponent<FingerStrikeImpactRelay>();
+        fingerStrikeImpactRelay.Bind(
+            id => this.context?.FingerStrike.CommitImpact(id),
+            id => this.context?.FingerStrike.CompleteSequence(id));
 
         // Finger strike animation
         subscriptions.Subscribe<System.Action<bool>>(
             h => context.FingerStrike.OnFingerStrike += h,
             h => context.FingerStrike.OnFingerStrike -= h,
             OnFingerStrikeChanged);
+        subscriptions.Subscribe<System.Action<int>>(
+            h => context.FingerStrike.ImpactRequested += h,
+            h => context.FingerStrike.ImpactRequested -= h,
+            OnFingerStrikeImpactRequested);
 
         // Break animation
         subscriptions.Subscribe<System.Action<bool>>(
@@ -63,6 +86,8 @@ public class CombatantView : MonoBehaviour
             h => context.Taunt.OnTauntChanged += h,
             h => context.Taunt.OnTauntChanged -= h,
             OnTauntChanged);
+        // Viewの再Bind時にもAnimator Boolを戦闘モデルの現在状態へ同期する。
+        OnTauntChanged(context.CurrentState == StateType.Taunt);
 
         // Counter animation
         subscriptions.Subscribe<System.Action>(
@@ -130,8 +155,23 @@ public class CombatantView : MonoBehaviour
 
     /// <summary>指撃状態の変化をAnimatorのFingerStrike Boolへ反映する。</summary>
     void OnFingerStrikeChanged(bool active) => anim.SetBool("FingerStrike", active);
+    /// <summary>指撃の番号を中継し、Impactアニメーションを開始する。</summary>
+    void OnFingerStrikeImpactRequested(int sequenceId)
+    {
+        fingerStrikeImpactRelay?.ExpectSequence(sequenceId);
+        anim.SetTrigger("FingerStrikeImpact");
+    }
     /// <summary>ブレイク状態の変化をAnimatorのBreak Boolへ反映する。</summary>
-    void OnBreakChanged(bool active) => anim.SetBool("Break", active);
+    void OnBreakChanged(bool active) 
+    {
+        anim.SetBool("Break", active);
+
+        if(active)
+        {
+            text_BreakOut.SetActive(true);
+            Instantiate(effect_Break, transform.position, Quaternion.identity);
+        }
+    }
     /// <summary>ブレイク残数を画面上のテキストへ反映する。</summary>
     void OnBreakCountChanged(int count) => text_BreakCount.text = count.ToString();
     /// <summary>煽り状態の変化をAnimatorのTaunt Boolへ反映する。</summary>
@@ -174,10 +214,16 @@ public class CombatantView : MonoBehaviour
         Vector2 pos = transform.position;
         if (isRandomPos) pos += Random.insideUnitCircle * offsetRange;
         onApplyDamageUI?.Invoke(pos, amount);
+        // FingerStrike/TechniqueSuccess中はDamageを受けても進行中の演出をHitで上書きしない。
+        if (context != null && (context.CurrentState == StateType.FingerStrike
+            || context.CurrentState == StateType.TechniqueSuccess)) return;
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("Hit");
+
+        Instantiate(effect_Hit, pos, Quaternion.identity);
     }
 
+    /// <summary>スタミナ変更をUIへ反映する。</summary>
     void OnStaminaChanged(float now, float max, float amount)
         => staminaSlider.HitSetSliderUI(now, max);
 
@@ -189,13 +235,19 @@ public class CombatantView : MonoBehaviour
     {
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("TechniqueSuccess");
+
+        Instantiate(effect_Technique, pos_Effect_Technique.position, Quaternion.identity);
+        text_Technique.SetActive(true);
+        CombatEffects.TechniqueBeforeSuccess();
     }
 
-    /// <summary>技失敗アニメーションを開始する。</summary>
+    /// <summary>技失敗アニメーションと発動者位置のMiss表示を開始する。</summary>
     void OnTechniqueFailed()
     {
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("TechniqueFail");
+        // 技の失敗通知は発動者のViewだけが受ける。被弾通知とは分離して表示する。
+        onMissUI?.Invoke((Vector2)transform.position);
     }
 
     /// <summary>技倍率の範囲、現在値、表示テキストを更新する。</summary>
@@ -210,14 +262,22 @@ public class CombatantView : MonoBehaviour
     /// <param name="current">遷移後の状態。</param>
     void OnStateChanged(StateType previous, StateType current)
     {
-        if (previous != StateType.FingerStrike && current != StateType.FingerStrike) return;
-        anim.SetBool("FingerStrike", current == StateType.FingerStrike);
+        if (previous != StateType.FingerStrike) return;
+        // Counter等の専用中断で攻撃からHitへ移った場合は、通常の被弾演出を再生する。
+        if (previous == StateType.FingerStrike && current == StateType.Hit)
+        {
+            anim.SetInteger("Motion", -1);
+            anim.SetTrigger("Hit");
+        }
     }
 
+    /// <summary>表示のイベント購読と戦闘モデルへの参照を解除する。</summary>
     public void Unbind()
     {
         subscriptions?.Dispose();
         subscriptions = null;
+        fingerStrikeImpactRelay?.Bind(null, null);
+        fingerStrikeImpactRelay = null;
         context = null;
         resolver = null;
     }
