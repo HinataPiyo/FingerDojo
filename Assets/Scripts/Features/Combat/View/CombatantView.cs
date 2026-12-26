@@ -11,6 +11,9 @@ public class CombatantView : MonoBehaviour
     [SerializeField] SliderController staminaSlider;
     [SerializeField] SliderController techniqueSlider;
 
+    [SerializeField] GameObject text_StaminaDanger;
+    const float StaminaDangerRatio = 0.2f;
+
     [Header("UI Callback")]
     [SerializeField, Tooltip("ランダムな位置にずらす範囲")] float offsetRange = 1f;
     [SerializeField] UnityEvent<Vector2, float> onApplyDamageUI;
@@ -123,6 +126,7 @@ public class CombatantView : MonoBehaviour
 
         // Stamina UI update
         staminaSlider.RefreshSetSliderUI(context.Stats.Stamina, context.Stats.MaxStamina);
+        UpdateStaminaDanger(context.Stats.Stamina, context.Stats.MaxStamina);
         subscriptions.Subscribe<System.Action<float, float, float>>(
             h => context.Stats.StaminaChanged += h,
             h => context.Stats.StaminaChanged -= h,
@@ -228,7 +232,19 @@ public class CombatantView : MonoBehaviour
 
     /// <summary>スタミナ変更をUIへ反映する。</summary>
     void OnStaminaChanged(float now, float max, float amount)
-        => staminaSlider.HitSetSliderUI(now, max);
+    {
+        staminaSlider.HitSetSliderUI(now, max);
+        UpdateStaminaDanger(now, max);
+    }
+
+    /// <summary>プレイヤーのスタミナが最大値の20%以下の間だけ警告を表示する。</summary>
+    void UpdateStaminaDanger(float current, float max)
+    {
+        if (text_StaminaDanger == null) return;
+        bool visible = context != null && context.Side == CombatantSide.Self
+            && max > 0f && current <= max * StaminaDangerRatio;
+        if (text_StaminaDanger.activeSelf != visible) text_StaminaDanger.SetActive(visible);
+    }
 
     /// <summary>選択された技モーション番号をAnimatorへ設定する。</summary>
     void OnTechniqueMotionClicked(int motionIndex) => anim.SetInteger("Motion", motionIndex);
@@ -281,6 +297,7 @@ public class CombatantView : MonoBehaviour
         subscriptions = null;
         fingerStrikeImpactRelay?.Bind(null, null);
         fingerStrikeImpactRelay = null;
+        if (text_StaminaDanger != null) text_StaminaDanger.SetActive(false);
         context = null;
         resolver = null;
     }
