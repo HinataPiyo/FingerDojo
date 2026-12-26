@@ -15,7 +15,7 @@ public sealed class BattleSceneBridge : MonoBehaviour
     [Header("Self")]
     [SerializeField] PlayerCommandInput playerCommandInput = null!;
     [SerializeField] FingerStrikeQTE qte_FingerStrike = null!;
-    [SerializeField] TechniquteQTE qte_Technique = null!;
+    [SerializeField] TechniqueQTE qte_Technique = null!;
     [SerializeField] CombatantView selfView = null!;
     [SerializeField] CombatantDataSO selfData = null!;
 
@@ -32,8 +32,7 @@ public sealed class BattleSceneBridge : MonoBehaviour
     bool opponentCounterPending;
     float opponentCounterDelayRemaining;
     int attackHitsRemaining;
-    int opponentTauntCount;
-    bool opponentTechniqueCycle, opponentTechniqueQueued;
+    readonly TechniqueCycleState techniqueCycle = new();
     int clashCheckedSequence = -1, clashPlayerSequence = -1, counterTargetSequence = -1;
     bool feintInProgress, feintSucceeded, feintFollowUpPending;
     float feintFollowUpRemaining;
@@ -68,9 +67,7 @@ public sealed class BattleSceneBridge : MonoBehaviour
     void StartNewMatch()
     {
         resultPublished = false;
-        opponentTauntCount = 0;
-        opponentTechniqueCycle = false;
-        opponentTechniqueQueued = false;
+        techniqueCycle.Reset();
         // 新しいMatchのRootを生成
         int difficultyIndex = Mathf.Clamp((int)EnemyDifficultySelection.Selected, 0, 4);
         DifficultyRules rules = difficultyProfiles != null && difficultyProfiles.Length > difficultyIndex && difficultyProfiles[difficultyIndex] != null
@@ -454,14 +451,13 @@ public sealed class BattleSceneBridge : MonoBehaviour
         bool gaugeAtMax = opponent.Technique.Multiplier >= opponent.Data.TechniqueMaxMultiplier - 0.0001f;
         // 技を選んだ後に費用が不足した場合は、休憩後も技の選択を維持する。
         float techniqueCost = CombatantData.StaminaCostByAction.Technique * opponent.StaminaCostMultiplier;
-        OpponentIntent intent = opponentTechniqueQueued && canAct
+        OpponentIntent intent = techniqueCycle.IsTechniqueQueued && canAct
             ? (opponent.Stats.Stamina >= techniqueCost ? OpponentIntent.Technique
                 : opponent.Stats.MaxStamina >= techniqueCost && opponent.Stats.RestStaminaRatePerSecond > 0f
                     ? OpponentIntent.Rest : OpponentIntent.None)
-            : opponentAI.Decide(observation, opponentTechniqueCycle, opponentTauntCount, gaugeAtMax);
+            : opponentAI.Decide(observation, techniqueCycle.IsActive, techniqueCycle.TauntCount, gaugeAtMax);
         // 煽り・技の選択に入った後は、技が受理されるまで回数別判断を継続する。
-        if (intent == OpponentIntent.Taunt || intent == OpponentIntent.Technique) opponentTechniqueCycle = true;
-        if (intent == OpponentIntent.Technique) opponentTechniqueQueued = true;
+        techniqueCycle.RecordDecision(intent);
         StateType action;
 
         // 行動を決定
@@ -480,14 +476,12 @@ public sealed class BattleSceneBridge : MonoBehaviour
             case OpponentIntent.Rest: battleSession.RequestAction(CombatantSide.Opponent, StateType.Rest); break;
             case OpponentIntent.Taunt:
                 // 被弾で途中終了しても開始済みの回数と獲得倍率を維持する。
-                if (battleSession.RequestAction(CombatantSide.Opponent, StateType.Taunt)) opponentTauntCount++;
+                if (battleSession.RequestAction(CombatantSide.Opponent, StateType.Taunt)) techniqueCycle.RecordTauntAccepted();
                 break;
             case OpponentIntent.Technique:
                 if (!opponentTechniqueResolving && battleSession.RequestAction(CombatantSide.Opponent, StateType.Technique))
                 {
-                    opponentTechniqueCycle = false;
-                    opponentTechniqueQueued = false;
-                    opponentTauntCount = 0;
+                    techniqueCycle.Reset();
                     opponentTechniqueResolving = true;
                     StartCoroutine(ResolveOpponentTechnique(opponent));
                 }

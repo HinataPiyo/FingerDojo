@@ -1,19 +1,20 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
-/// <summary>
-/// ParticleEffect などの再生終了後などのイベントを処理する
-/// </summary>
+/// <summary>エフェクトの寿命とアニメーションイベントによる破棄を管理する。</summary>
 public class EffectEvents : MonoBehaviour
 {
-    [SerializeField] float delayDestroyTime = 0;
-    [SerializeField] bool isAwakeDeth = true;
+    [FormerlySerializedAs("delayDestroyTime")]
+    [SerializeField, Min(0f)] float destroyDelaySeconds;
+    [FormerlySerializedAs("isAwakeDeth")]
+    [SerializeField] bool destroyOnStart = true;
 
     /// <summary>自動破棄が有効なら指定時間後に対象を破棄する。</summary>
     void Start()
     {
-        if (isAwakeDeth)
+        if (destroyOnStart)
         {
-            Destroy(gameObject, delayDestroyTime);
+            Destroy(gameObject, destroyDelaySeconds);
         }
     }
 

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>技の見本表示、入力順と成否判定を管理する。</summary>
 [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
-public partial class TechniquteQTE : MonoBehaviour
+public partial class TechniqueQTE : MonoBehaviour
 {
     [SerializeField] Transform parent;
     [SerializeField] SliderController durationSlider;

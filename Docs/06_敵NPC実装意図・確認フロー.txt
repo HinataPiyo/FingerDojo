@@ -196,7 +196,7 @@ D-18 Technique初撃Counter反撃ダメージとDamageText位置
 設計判断では実在コードを照合し、例示名を実クラスとして断定しない。
 
 実コード上の主要な名称:
-  - BattleRootという型はなく、BattleRoot.cs内にBattleSessionがある。
+  - BattleRootという型はなく、BattleSession.cs内にBattleSessionがある。
   - TechniqueControllerという型はなく、CombatState.Techniqueが状態を持つ。
   - 敵AIの正式な入口は新規OpponentAIServiceとBattleSceneBridge。
   - 共通処理はBattleSession、CombatantContext、CombatActionResolver、CombatResolver。
@@ -227,7 +227,7 @@ D-18 Technique初撃Counter反撃ダメージとDamageText位置
   Assets/Scripts/Features/EnemyAI/Core/EnemyAI.Core.asmdef
   Assets/Scripts/Features/EnemyAI/Core/OpponentAI.cs
   Assets/Scripts/Features/EnemyAI/Data/EnemyAI.Data.asmdef
-  Assets/Scripts/Features/EnemyAI/Data/EnemyAIDifficulty.cs
+  Assets/Scripts/Features/EnemyAI/Data/EnemyAIDifficultySO.cs
   Assets/Scripts/Features/EnemyAI/Presentation/EnemyAI.Presentation.asmdef
   Assets/Scripts/Features/EnemyAI/Presentation/OpponentAIService.cs
 
@@ -278,7 +278,7 @@ D-18 Technique初撃Counter反撃ダメージとDamageText位置
 
 4.3 共通Combat変更
 
-BattleRoot.cs / BattleSession:
+BattleSession.cs / BattleSession:
   - OpponentへのSpace/B/Vデバッグ入力を削除。
   - IsMatchEndedをSelf/Opponent HPから導出し、終局後のRequestActionとTickを拒否。
   - Opponent向けスタミナ費用倍率を要求受付に適用。
@@ -669,7 +669,7 @@ OpponentAI.cs:
 EnemyAI.Data.asmdef:
   EnemyAI.Core参照、UnityEngine利用。
 
-EnemyAIDifficulty.cs:
+EnemyAIDifficultySO.cs:
   EnemyAIDifficultySO、EnemyDifficultySelectionを定義。
   Inspector値をDifficultyRulesへClamp/変換する。
   CreateDefaultが用意するThinkDelay:

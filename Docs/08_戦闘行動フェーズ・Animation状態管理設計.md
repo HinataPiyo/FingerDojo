@@ -157,7 +157,7 @@ Idle
 
 ## 関連ソース
 
-- `Assets/Scripts/Features/Combat/BattleRoot.cs` — 共通行動受付、通常行動中の入力拒否。
+- `Assets/Scripts/Features/Combat/BattleSession.cs` — 共通行動受付、通常行動中の入力拒否。
 - `Assets/Scripts/Features/Combat/BattleSceneBridge.cs` — Enemy予兆タイマーと反応Counter予約。
 - `Assets/Scripts/Features/Combat/CombatActionResolver.cs` — Damage適用、通常被弾とCounterの状態遷移。
 - `Assets/Scripts/Features/Combat/CombatStateMachine.cs` — 現行単一CurrentStateの寿命。
