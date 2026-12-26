@@ -78,3 +78,7 @@ crashlytics-build.properties
 /[Aa]ssets/[Tt]extMesh\ [Pp]ro.meta
 
 /[Aa]ssets/Fonts/*
+
+# ローカルのエージェント指示ファイル
+AGENT.md
+AGENTS.md
