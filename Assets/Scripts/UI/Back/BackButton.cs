@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 /// <summary>画面を戻るボタンの操作を処理する。</summary>
 public class BackButton : MonoBehaviour
 {
@@ -11,11 +10,9 @@ public class BackButton : MonoBehaviour
         TitleUIManager.Instance.ChangeDifficultyToTitle();
     }
 
-    /// <summary>
-    /// バトル画面からホーム画面へ遷移
-    /// </summary>
+    /// <summary>バトル画面から共通のロード画面を経由してホームへ戻る。</summary>
     public void BattleToHome()
     {
-        SceneManager.LoadScene(0);
+        SceneChangeManager.ChangeScene(SceneName.Title);
     }
 }
