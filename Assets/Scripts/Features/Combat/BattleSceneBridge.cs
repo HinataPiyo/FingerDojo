@@ -36,6 +36,10 @@ public sealed class BattleSceneBridge : MonoBehaviour
     BattleSession battleSession;
     EventSubscriptionScope subscriptions;
     bool resultPublished;
+    bool selfResting;
+    bool opponentResting;
+    bool selfTaunting;
+    bool opponentTaunting;
 
     /// <summary>シーンの参照から新しい試合セッションを生成する。</summary>
     void Awake()
@@ -73,6 +77,24 @@ public sealed class BattleSceneBridge : MonoBehaviour
     {
         UnbindSession();
         subscriptions = new EventSubscriptionScope();
+
+        subscriptions.Subscribe<Action<bool>>(
+            h => battleSession.Self.Taunt.OnTauntChanged += h,
+            h => battleSession.Self.Taunt.OnTauntChanged -= h,
+            active => OnTauntAudioChanged(CombatantSide.Self, active));
+        subscriptions.Subscribe<Action<bool>>(
+            h => battleSession.Opponent.Taunt.OnTauntChanged += h,
+            h => battleSession.Opponent.Taunt.OnTauntChanged -= h,
+            active => OnTauntAudioChanged(CombatantSide.Opponent, active));
+
+        subscriptions.Subscribe<Action<bool>>(
+            h => battleSession.Self.Rest.OnRestChanged += h,
+            h => battleSession.Self.Rest.OnRestChanged -= h,
+            active => OnRestAudioChanged(CombatantSide.Self, active));
+        subscriptions.Subscribe<Action<bool>>(
+            h => battleSession.Opponent.Rest.OnRestChanged += h,
+            h => battleSession.Opponent.Rest.OnRestChanged -= h,
+            active => OnRestAudioChanged(CombatantSide.Opponent, active));
 
         subscriptions.Subscribe<Action<StateType, StateType>>(
             h => battleSession.Self.StateChanged += h,
@@ -135,6 +157,15 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// <summary>イベント購読を逆順に解除し、入力と表示のバインドを外す。</summary>
     void UnbindSession()
     {
+        selfResting = false;
+        opponentResting = false;
+        selfTaunting = false;
+        opponentTaunting = false;
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SetRestRest(false);
+            AudioManager.Instance.SetTauntAudio(false);
+        }
         opponentCounterPending = false;
         opponentCounterDelayRemaining = 0f;
         subscriptions?.Dispose();
@@ -142,6 +173,24 @@ public sealed class BattleSceneBridge : MonoBehaviour
         playerCommandInput?.Unbind();
         selfView?.Unbind();
         opponentView?.Unbind();
+    }
+
+    /// <summary>両者の休憩状態を集約し、片方が休憩中ならオーラ音を維持する。</summary>
+    void OnRestAudioChanged(CombatantSide side, bool active)
+    {
+        if (side == CombatantSide.Self) selfResting = active;
+        else opponentResting = active;
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.SetRestRest(!resultPublished && (selfResting || opponentResting));
+    }
+
+    /// <summary>両者の煽り状態を集約し、どちらかが煽っている間は音声を維持する。</summary>
+    void OnTauntAudioChanged(CombatantSide side, bool active)
+    {
+        if (side == CombatantSide.Self) selfTaunting = active;
+        else opponentTaunting = active;
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.SetTauntAudio(!resultPublished && (selfTaunting || opponentTaunting));
     }
 
     /// <summary>指撃が開始された場合に指撃QTEを表示する。</summary>
@@ -203,6 +252,12 @@ public sealed class BattleSceneBridge : MonoBehaviour
         if (current > 0f || resultPublished || !battleSession.IsMatchEnded) return;
         // HealthChangedは致死ダメージの適用中にも複数の購読先へ届くため、先に確定する。
         resultPublished = true;
+        // 終局後は休憩の時間更新が止まるため、ここでループ音を停止する。
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SetRestRest(false);
+            AudioManager.Instance.SetTauntAudio(false);
+        }
         opponentAttackPending = false;
         opponentCounterPending = false;
         attackHitsRemaining = 0;
@@ -268,7 +323,7 @@ public sealed class BattleSceneBridge : MonoBehaviour
         if (current != StateType.Technique) opponentTechniqueResolving = false;
     }
 
-    /// <summary>受理された行動の開始と成功、ブレイク成立を一度だけ再生する。</summary>
+    /// <summary>受理された行動の開始と成功、ブレイク成立の効果音を一度だけ再生する。</summary>
     static void PlayStateSound(StateType previous, StateType current)
     {
         if (previous == current || AudioManager.Instance == null) return;

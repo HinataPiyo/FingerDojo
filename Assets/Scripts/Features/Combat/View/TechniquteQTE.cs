@@ -58,11 +58,14 @@ public partial class TechniquteQTE : MonoBehaviour
            
             shuffle[i].image.color = Color.gray;
             shuffle[i].transform.GetChild(0).GetComponent<Image>().sprite = correctSequence[i];
+            shuffle[index].interactable = true;
+
             UnityAction handler = () =>
             {
                 shuffle[index].image.color = Color.white;
                 sequence.Add(index);    // ボタン押下で追加
                 MotionButtonClicked?.Invoke(index);
+                shuffle[index].interactable = false;
 
                 // 成否を判定する
                 if (sequence.Count == correctSequence.Length)

@@ -713,7 +713,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4ee10999d98e42e4892e5c8c0449595b, type: 3}
+  m_Sprite: {fileID: 6654314596027315898, guid: 5683c5f934caf064c840a7eb71a431ab, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1110,7 +1110,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 3e2ee51a9dfb08b429d4c7a92337f163, type: 3}
+  m_Sprite: {fileID: 4435247613307715964, guid: 5683c5f934caf064c840a7eb71a431ab, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1355,7 +1355,7 @@ GameObject:
   - component: {fileID: 1146944752}
   - component: {fileID: 1146944751}
   m_Layer: 0
-  m_Name: SoundManager
+  m_Name: AudioManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1863,6 +1863,7 @@ GameObject:
   - component: {fileID: 1428789608}
   - component: {fileID: 1428789607}
   - component: {fileID: 1428789606}
+  - component: {fileID: 1428789610}
   m_Layer: 5
   m_Name: DifficultyCanvas
   m_TagString: Untagged
@@ -1917,7 +1918,7 @@ Canvas:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1428789605}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_RenderMode: 0
   m_Camera: {fileID: 0}
@@ -1957,6 +1958,23 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!114 &1428789610
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1428789605}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23b32ba10a6d18449af65a6f386169e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MoveDifficultyButtons
+  offsetX: 800
+  moveSpeed: 5
+  leftArrow: {fileID: 333668846}
+  rightArrow: {fileID: 869635484}
+  target: {fileID: 1840709169}
 --- !u!1 &1446676528
 GameObject:
   m_ObjectHideFlags: 0
@@ -2498,8 +2516,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 869635483}
   - {fileID: 333668845}
+  - {fileID: 869635483}
   m_Father: {fileID: 1428789609}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
@@ -2670,7 +2688,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7301e0998a1cc4149988d0a4ad361d2d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  dontDestroy: 1
+  dontDestroy: 0
   homeCnavas: {fileID: 286458881}
   difficultyCanvas: {fileID: 1428789608}
 --- !u!4 &2071337288

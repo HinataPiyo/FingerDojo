@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.UI;
 
 /// <summary>戦闘モデルの変化をアニメーションとUIへ反映する。</summary>
 public class CombatantView : MonoBehaviour
@@ -11,9 +12,11 @@ public class CombatantView : MonoBehaviour
     [SerializeField] SliderController techniqueSlider;
 
     [Header("UI Callback")]
-    [SerializeField] float offsetRange = 1f;
+    [SerializeField, Tooltip("ランダムな位置にずらす範囲")] float offsetRange = 1f;
     [SerializeField] UnityEvent<Vector2, float> onApplyDamageUI;
     [SerializeField] UnityEvent<Vector2> onMissUI;
+    [SerializeField] UnityEvent<Vector2> onBreakOutUI;
+    [SerializeField] UnityEvent<Vector2> onCounterUI;
 
     [Header("Hit Effect")]
     [SerializeField] GameObject effect_Hit;
@@ -29,11 +32,9 @@ public class CombatantView : MonoBehaviour
     [Header("Counter Effect")]
     [SerializeField] GameObject effect_Counter;
     [SerializeField] Transform pos_Effect_Counter;
-    [SerializeField] GameObject text_Counter;
 
     [Header("Break Effect")]
     [SerializeField] TextMeshProUGUI text_BreakCount;
-    [SerializeField] GameObject text_BreakOut;
     [SerializeField] GameObject effect_Break;
 
     CombatantContext context;
@@ -168,7 +169,7 @@ public class CombatantView : MonoBehaviour
 
         if(active)
         {
-            text_BreakOut.SetActive(true);
+            onBreakOutUI?.Invoke(transform.position);
             Instantiate(effect_Break, transform.position, Quaternion.identity);
         }
     }
@@ -188,7 +189,7 @@ public class CombatantView : MonoBehaviour
     void OnCounterSucceeded()
     {
         Instantiate(effect_Counter, pos_Effect_Counter.position, Quaternion.identity);
-        text_Counter.SetActive(true);
+        onCounterUI?.Invoke(pos_Effect_Counter.position);
         anim.SetTrigger("Counter_Success");
     }
 

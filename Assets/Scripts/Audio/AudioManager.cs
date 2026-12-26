@@ -5,8 +5,34 @@ public class AudioManager : SceneSingleton<AudioManager>
 {
     [SerializeField] AudioSource source_SE;
     [SerializeField] AudioSource source_BGM;
+    [SerializeField] AudioSource source_Rest;
+    [SerializeField] AudioSource source_Taunt;
 
     [SerializeField] AudioListSO audioList;
+
+    /// <summary>休憩中はオーラ1をループ再生し、休憩終了時に停止する。</summary>
+    public void SetRestRest(bool active)
+    {
+        if (source_Rest == null) return;
+        if (active)
+        {
+            source_Rest.loop = true;
+            if (!source_Rest.isPlaying) source_Rest.Play();
+        }
+        else source_Rest.Stop();
+    }
+
+    /// <summary>煽り中は専用音声をループ再生し、終了時は即座に停止する。</summary>
+    public void SetTauntAudio(bool active)
+    {
+        if (source_Taunt == null) return;
+        if (active)
+        {
+            source_Taunt.loop = true;
+            if (!source_Taunt.isPlaying) source_Taunt.Play();
+        }
+        else source_Taunt.Stop();
+    }
 
     /// <summary>
     /// 効果音再生
