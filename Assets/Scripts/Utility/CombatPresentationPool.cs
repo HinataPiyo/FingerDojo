@@ -1,0 +1,70 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>戦闘の一時表示をプレハブ単位で再利用し、所有者の終了時に破棄する。</summary>
+public sealed class CombatPresentationPool : IDisposable
+{
+    const int MaxInactivePerPrefab = 32;
+    readonly Dictionary<GameObject, Stack<CombatPresentationItem>> available = new();
+    readonly HashSet<CombatPresentationItem> all = new();
+    readonly Transform storage;
+    bool disposed;
+
+    /// <summary>非表示の保管先を所有者の下に作る。</summary>
+    public CombatPresentationPool(Transform owner)
+    {
+        var root = new GameObject("Combat Presentation Pool");
+        storage = root.transform;
+        storage.SetParent(owner, false);
+        root.SetActive(false);
+    }
+
+    /// <summary>指定位置に表示物を貸し出し、アニメーションと粒子を再開する。</summary>
+    public GameObject Rent(GameObject prefab, Vector3 position, Transform parent = null)
+    {
+        if (disposed || prefab == null) return null;
+        if (!available.TryGetValue(prefab, out var items))
+            available.Add(prefab, items = new Stack<CombatPresentationItem>());
+
+        CombatPresentationItem item = null;
+        while (items.Count > 0 && item == null) item = items.Pop();
+        if (item == null)
+        {
+            // 保管先が非アクティブな間に所有情報を設定し、初回のOnEnableにも間に合わせる。
+            var instance = UnityEngine.Object.Instantiate(prefab, storage, false);
+            instance.SetActive(false);
+            item = instance.AddComponent<CombatPresentationItem>();
+            item.Initialize(this, prefab);
+            all.Add(item);
+        }
+        item.Show(parent, position, prefab.transform.localScale);
+        return item.gameObject;
+    }
+
+    /// <summary>貸出中の表示物を保管先へ戻し、上限を超えた分を破棄する。</summary>
+    internal void Return(CombatPresentationItem item, GameObject prefab)
+    {
+        if (disposed || item == null || !all.Contains(item)) return;
+        var items = available[prefab];
+        item.Hide(storage);
+        if (items.Count < MaxInactivePerPrefab) items.Push(item);
+        else
+        {
+            all.Remove(item);
+            UnityEngine.Object.Destroy(item.gameObject);
+        }
+    }
+
+    /// <summary>貸出中と保管中の表示物を破棄する。</summary>
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        foreach (var item in all)
+            if (item != null) UnityEngine.Object.Destroy(item.gameObject);
+        all.Clear();
+        available.Clear();
+        if (storage != null) UnityEngine.Object.Destroy(storage.gameObject);
+    }
+}

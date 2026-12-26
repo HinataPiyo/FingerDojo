@@ -24,6 +24,8 @@ public class PlayerCommandInput : MonoBehaviour
     BattleSession battleSession;
     EventSubscriptionScope subscriptions;
     Dictionary<StateType, Button> commands = new Dictionary<StateType, Button>();
+    int staminaEligibility;
+    bool matchEnded;
 
     /// <summary>戦闘セッションとボタンを接続し、押下可否を反映する。</summary>
     public void Bind(BattleSession root)
@@ -101,31 +103,47 @@ public class PlayerCommandInput : MonoBehaviour
     void OnStateChanged(StateType previous, StateType current)
         => RefreshButtons();
 
-    /// <summary>スタミナ変更後の押下可否を更新する。</summary>
-    void OnStaminaChanged(float current, float max, float amount) => RefreshButtons();
-    /// <summary>終局を含む体力変更後の押下可否を更新する。</summary>
-    void OnHealthChanged(float current, float max) => RefreshButtons();
+    /// <summary>行動費用を満たす条件が変わった場合だけボタンを再評価する。</summary>
+    void OnStaminaChanged(float current, float max, float amount)
+    {
+        if (GetStaminaEligibility(current) != staminaEligibility) RefreshButtons();
+    }
+    /// <summary>終局状態が変わった場合だけ体力変更をボタンへ反映する。</summary>
+    void OnHealthChanged(float current, float max)
+    {
+        if (battleSession != null && battleSession.IsMatchEnded != matchEnded) RefreshButtons();
+    }
 
     /// <summary>プレイヤーの行動要求を戦闘セッションへ渡す。</summary>
     public void OnCommand(StateType type, bool active = true)
     {
         if(battleSession == null) return;
 
-        bool accepted = battleSession.RequestAction(CombatantSide.Self, type, active);
-        if(accepted)
-        {
-            // 必要なら、「スタミナ不足」「条件未達」などのフィードバックだけ出す[cite: 1]
-        }
+        battleSession.RequestAction(CombatantSide.Self, type, active);
+    }
+
+    /// <summary>スタミナで支払えるコマンドの集合をビットで表す。</summary>
+    int GetStaminaEligibility(float stamina)
+    {
+        int result = 0;
+        foreach (var command in commands)
+            if (stamina >= BattleSession.GetStaminaCost(command.Key)) result |= 1 << (int)command.Key;
+        return result;
     }
 
     /// <summary>戦闘セッションの受付条件を各ボタンへ反映する。</summary>
     void RefreshButtons()
     {
         if (battleSession == null) return;
+        staminaEligibility = GetStaminaEligibility(battleSession.Self.Stats.Stamina);
+        matchEnded = battleSession.IsMatchEnded;
         // Sessionの共通可否規則を各ボタンへ投影する。CanvasGroupは終局時だけ閉じる。
         if (btnCanvasGroup != null) btnCanvasGroup.interactable = !battleSession.IsMatchEnded;
         foreach (var kv in commands)
-            kv.Value.interactable = battleSession.CanRequestAction(CombatantSide.Self, kv.Key);
+        {
+            bool allowed = battleSession.CanRequestAction(CombatantSide.Self, kv.Key);
+            if (kv.Value.interactable != allowed) kv.Value.interactable = allowed;
+        }
     }
 
     /// <summary>破棄時にイベント購読を解除する。</summary>

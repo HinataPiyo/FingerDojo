@@ -44,6 +44,10 @@ public class CombatantView : MonoBehaviour
     CombatActionResolver resolver;
     FingerStrikeImpactRelay fingerStrikeImpactRelay;
     EventSubscriptionScope subscriptions;
+    CombatPresentationPool effectPool;
+
+    /// <summary>一時エフェクトの所有プールを必要時に作成する。</summary>
+    CombatPresentationPool EffectPool => effectPool ??= new CombatPresentationPool(transform);
 
 
     /// <summary>
@@ -174,7 +178,7 @@ public class CombatantView : MonoBehaviour
         if(active)
         {
             onBreakOutUI?.Invoke(transform.position);
-            Instantiate(effect_Break, transform.position, Quaternion.identity);
+            EffectPool.Rent(effect_Break, transform.position);
         }
     }
     /// <summary>ブレイク残数を画面上のテキストへ反映する。</summary>
@@ -194,7 +198,7 @@ public class CombatantView : MonoBehaviour
     {
         // 演出参照が未設定でも成功通知を例外で中断せず、反撃の解決を継続する。
         Vector3 position = pos_Effect_Counter != null ? pos_Effect_Counter.position : transform.position;
-        if (effect_Counter != null) Instantiate(effect_Counter, position, Quaternion.identity);
+        if (effect_Counter != null) EffectPool.Rent(effect_Counter, position);
         onCounterUI?.Invoke(position);
         anim.SetTrigger("Counter_Success");
     }
@@ -212,7 +216,7 @@ public class CombatantView : MonoBehaviour
     /// <summary>体力の増減を体力バーへ反映する。</summary>
     void OnHealthChanged(float current, float max)
     {
-        healthSlider.HitSetSliderUI(current, max);
+        healthSlider.SetAnimatedValue(current, max);
     }
 
     /// <summary>被弾時だけダメージ表示と被弾アニメーションを実行する。</summary>
@@ -227,13 +231,13 @@ public class CombatantView : MonoBehaviour
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("Hit");
 
-        Instantiate(effect_Hit, pos, Quaternion.identity);
+        EffectPool.Rent(effect_Hit, pos);
     }
 
     /// <summary>スタミナ変更をUIへ反映する。</summary>
     void OnStaminaChanged(float now, float max, float amount)
     {
-        staminaSlider.HitSetSliderUI(now, max);
+        staminaSlider.SetAnimatedValue(now, max);
         UpdateStaminaDanger(now, max);
     }
 
@@ -255,7 +259,7 @@ public class CombatantView : MonoBehaviour
         anim.SetInteger("Motion", -1);
         anim.SetTrigger("TechniqueSuccess");
 
-        Instantiate(effect_Technique, pos_Effect_Technique.position, Quaternion.identity);
+        EffectPool.Rent(effect_Technique, pos_Effect_Technique.position);
         text_Technique.SetActive(true);
         CombatEffects.TechniqueBeforeSuccess();
     }
@@ -293,12 +297,17 @@ public class CombatantView : MonoBehaviour
     /// <summary>表示のイベント購読と戦闘モデルへの参照を解除する。</summary>
     public void Unbind()
     {
+        effectPool?.Dispose();
+        effectPool = null;
         subscriptions?.Dispose();
         subscriptions = null;
-        fingerStrikeImpactRelay?.Bind(null, null);
+        if (fingerStrikeImpactRelay != null) fingerStrikeImpactRelay.Bind(null, null);
         fingerStrikeImpactRelay = null;
         if (text_StaminaDanger != null) text_StaminaDanger.SetActive(false);
         context = null;
         resolver = null;
     }
+
+    /// <summary>シーン破棄時に購読と一時エフェクトを解除する。</summary>
+    void OnDestroy() => Unbind();
 }
