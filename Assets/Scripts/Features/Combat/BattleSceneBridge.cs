@@ -32,6 +32,12 @@ public sealed class BattleSceneBridge : MonoBehaviour
     bool opponentCounterPending;
     float opponentCounterDelayRemaining;
     int attackHitsRemaining;
+    int opponentTauntCount;
+    bool opponentTechniqueCycle, opponentTechniqueQueued;
+    int clashCheckedSequence = -1, clashPlayerSequence = -1, counterTargetSequence = -1;
+    bool feintInProgress, feintSucceeded, feintFollowUpPending;
+    float feintFollowUpRemaining;
+    const float FeintObservationLimit = 1.5f;
 
     BattleSession battleSession;
     EventSubscriptionScope subscriptions;
@@ -62,6 +68,9 @@ public sealed class BattleSceneBridge : MonoBehaviour
     void StartNewMatch()
     {
         resultPublished = false;
+        opponentTauntCount = 0;
+        opponentTechniqueCycle = false;
+        opponentTechniqueQueued = false;
         // 新しいMatchのRootを生成
         int difficultyIndex = Mathf.Clamp((int)EnemyDifficultySelection.Selected, 0, 4);
         DifficultyRules rules = difficultyProfiles != null && difficultyProfiles.Length > difficultyIndex && difficultyProfiles[difficultyIndex] != null
@@ -77,6 +86,11 @@ public sealed class BattleSceneBridge : MonoBehaviour
     {
         UnbindSession();
         subscriptions = new EventSubscriptionScope();
+
+        subscriptions.Subscribe<Action>(
+            h => battleSession.Opponent.Counter.OnCounterSuccess += h,
+            h => battleSession.Opponent.Counter.OnCounterSuccess -= h,
+            () => { if (feintInProgress) feintSucceeded = true; });
 
         subscriptions.Subscribe<Action<bool>>(
             h => battleSession.Self.Taunt.OnTauntChanged += h,
@@ -168,6 +182,9 @@ public sealed class BattleSceneBridge : MonoBehaviour
         }
         opponentCounterPending = false;
         opponentCounterDelayRemaining = 0f;
+        clashCheckedSequence = clashPlayerSequence = counterTargetSequence = -1;
+        feintInProgress = feintSucceeded = feintFollowUpPending = false;
+        feintFollowUpRemaining = 0f;
         subscriptions?.Dispose();
         subscriptions = null;
         playerCommandInput?.Unbind();
@@ -216,6 +233,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
         battleSession.Self.FingerStrike.SetTimingGrade(combatGrade);
         // 判定確定までに敵がCounterを開始していなければ、今回の反応要求は失効させる。
         opponentCounterPending = false;
+        counterTargetSequence = -1;
+        // 実行中のフェイントと終了後の観測はCounterの状態遷移で管理する。
         battleSession.RequestAction(CombatantSide.Self, StateType.FingerStrike, false);
     }
 
@@ -290,19 +309,49 @@ public sealed class BattleSceneBridge : MonoBehaviour
         if (current == StateType.FingerStrike && previous != StateType.FingerStrike)
         {
             opponentAI?.RecordPlayerAttack();
+            // フェイント後の判断が残っていれば、通常反応と二重に予約しない。
+            if (feintFollowUpPending) return;
             var opponent = battleSession.Opponent;
             opponentCounterPending = opponent.CurrentState == StateType.None
                 && opponentAI != null && opponentAI.ShouldCounterPlayerAttack();
             if (opponentCounterPending)
+            {
+                // StateChangedはBeginより先に発火するため、直後に発行される番号を記録する。
+                counterTargetSequence = battleSession.Self.FingerStrike.SequenceId + 1;
                 opponentCounterDelayRemaining = opponentAI.RollReactiveCounterDelay();
+            }
         }
         if (current == StateType.Taunt && previous != StateType.Taunt) opponentAI?.AddTauntThreat();
     }
 
-    /// <summary>敵の行動終了を受け、連続攻撃の予約を更新する。</summary>
+    /// <summary>敵の行動終了を受け、連撃と指撃競合後のCounter予約を更新する。</summary>
     void OnOpponentStateChanged(StateType previous, StateType current)
     {
         PlayStateSound(previous, current);
+        if (previous == StateType.FingerStrike && current != StateType.FingerStrike && clashPlayerSequence >= 0)
+        {
+            int target = clashPlayerSequence;
+            clashPlayerSequence = -1;
+            var playerStrike = battleSession.Self.FingerStrike;
+            if (current == StateType.None && !battleSession.IsMatchEnded
+                && battleSession.Self.CurrentState == StateType.FingerStrike
+                && playerStrike.SequenceId == target && playerStrike.Phase == FingerStrikePhase.Startup)
+            {
+                // アニメーション完了で行動ロックが解けてから、同じ指撃にだけCounterを要求する。
+                opponentCounterPending = true;
+                counterTargetSequence = target;
+                opponentCounterDelayRemaining = 0f;
+            }
+        }
+        if (feintInProgress && previous == StateType.Counter && current != StateType.Counter)
+        {
+            // 成功・被弾・Breakでは次行動を予約しない。自然終了時だけ観測へ進む。
+            feintFollowUpPending = current == StateType.None && !feintSucceeded
+                && battleSession != null && !battleSession.IsMatchEnded;
+            feintFollowUpRemaining = FeintObservationLimit;
+            feintInProgress = false;
+            feintSucceeded = false;
+        }
         if (current != StateType.FingerStrike)
         {
             opponentAttackPending = false;
@@ -314,7 +363,7 @@ public sealed class BattleSceneBridge : MonoBehaviour
                 {
                     attackHitsRemaining--;
                     opponentAttackPending = true;
-                    attackTelegraphRemaining = opponentAI.Rules.Telegraph;
+                    attackTelegraphRemaining = opponentAI.RollTelegraphDelay();
                 }
                 else attackHitsRemaining = 0;
             }
@@ -347,6 +396,20 @@ public sealed class BattleSceneBridge : MonoBehaviour
 
         if (opponentAttackPending)
         {
+            // 双方が予備動作中の最初のフレームだけ抽選し、失敗後は通常の予告を続ける。
+            if (opponent.CurrentState == StateType.FingerStrike && self.CurrentState == StateType.FingerStrike
+                && opponent.FingerStrike.Phase == FingerStrikePhase.Startup
+                && self.FingerStrike.Phase == FingerStrikePhase.Startup
+                && clashCheckedSequence != opponent.FingerStrike.SequenceId)
+            {
+                clashCheckedSequence = opponent.FingerStrike.SequenceId;
+                if (opponentAI.RollClashCounter())
+                {
+                    clashPlayerSequence = self.FingerStrike.SequenceId;
+                    attackHitsRemaining = 1; // 競合対応では二段目を続けず、終了後にCounterを検討する。
+                    attackTelegraphRemaining = 0f;
+                }
+            }
             attackTelegraphRemaining -= dt;
             if (attackTelegraphRemaining <= 0f && opponent.CurrentState == StateType.FingerStrike)
             {
@@ -365,9 +428,18 @@ public sealed class BattleSceneBridge : MonoBehaviour
             {
                 opponentCounterPending = false;
                 // プレイヤーのQTE判定前だけ反応し、他行動中の敵には割り込ませない。
-                if (self.CurrentState == StateType.FingerStrike && opponent.CurrentState == StateType.None)
+                if (self.CurrentState == StateType.FingerStrike && opponent.CurrentState == StateType.None
+                    && self.FingerStrike.Phase == FingerStrikePhase.Startup
+                    && (counterTargetSequence < 0 || self.FingerStrike.SequenceId == counterTargetSequence))
                     battleSession.RequestAction(CombatantSide.Opponent, StateType.Counter);
+                counterTargetSequence = -1;
             }
+            return;
+        }
+
+        if (feintFollowUpPending)
+        {
+            TickFeintFollowUp(dt, self, opponent);
             return;
         }
 
@@ -375,26 +447,94 @@ public sealed class BattleSceneBridge : MonoBehaviour
         bool canAct = opponent.CurrentState == StateType.None;
         var observation = new OpponentObservation(dt, opponent.Stats.Stamina, opponent.Stats.MaxStamina,
             self.Stats.Stamina, canAct, self.CurrentState == StateType.Taunt,
-            self.CurrentState == StateType.Technique, self.CurrentState == StateType.FingerStrike);
-        OpponentIntent intent = opponentAI.Decide(observation);
+            self.CurrentState == StateType.Technique,
+            self.CurrentState == StateType.FingerStrike || self.CurrentState == StateType.TechniqueSuccess,
+            self.CurrentState == StateType.Counter || self.CurrentState == StateType.CounterSuccess);
+        bool gaugeAtMax = opponent.Technique.Multiplier >= opponent.Data.TechniqueMaxMultiplier - 0.0001f;
+        // 技を選んだ後に費用が不足した場合は、休憩後も技の選択を維持する。
+        float techniqueCost = CombatantData.StaminaCostByAction.Technique * opponent.StaminaCostMultiplier;
+        OpponentIntent intent = opponentTechniqueQueued && canAct
+            ? (opponent.Stats.Stamina >= techniqueCost ? OpponentIntent.Technique : OpponentIntent.Rest)
+            : opponentAI.Decide(observation, opponentTechniqueCycle, opponentTauntCount, gaugeAtMax);
+        // 煽り・技の選択に入った後は、技が受理されるまで回数別判断を継続する。
+        if (intent == OpponentIntent.Taunt || intent == OpponentIntent.Technique) opponentTechniqueCycle = true;
+        if (intent == OpponentIntent.Technique) opponentTechniqueQueued = true;
         StateType action;
 
         // 行動を決定
         switch (intent)
         {
             case OpponentIntent.Attack:
-                if (battleSession.RequestAction(CombatantSide.Opponent, StateType.FingerStrike))
-                { attackHitsRemaining = opponentAI.RollDoubleAttack() ? 2 : 1; opponentAttackPending = true; attackTelegraphRemaining = opponentAI.Rules.Telegraph; }
+                StartOpponentAttack();
                 break;
             case OpponentIntent.Counter: action = StateType.Counter; battleSession.RequestAction(CombatantSide.Opponent, action); break;
+            case OpponentIntent.Feint:
+                // Counter開始通知はRequestAction中に同期発火するため、先に識別を設定する。
+                feintInProgress = true;
+                feintSucceeded = false;
+                if (!battleSession.RequestAction(CombatantSide.Opponent, StateType.Counter)) feintInProgress = false;
+                break;
             case OpponentIntent.Rest: battleSession.RequestAction(CombatantSide.Opponent, StateType.Rest); break;
-            case OpponentIntent.Taunt: battleSession.RequestAction(CombatantSide.Opponent, StateType.Taunt); break;
+            case OpponentIntent.Taunt:
+                // 被弾で途中終了しても開始済みの回数と獲得倍率を維持する。
+                if (battleSession.RequestAction(CombatantSide.Opponent, StateType.Taunt)) opponentTauntCount++;
+                break;
             case OpponentIntent.Technique:
                 if (!opponentTechniqueResolving && battleSession.RequestAction(CombatantSide.Opponent, StateType.Technique))
                 {
+                    opponentTechniqueCycle = false;
+                    opponentTechniqueQueued = false;
+                    opponentTauntCount = 0;
                     opponentTechniqueResolving = true;
                     StartCoroutine(ResolveOpponentTechnique(opponent));
                 }
+                break;
+        }
+    }
+
+    /// <summary>敵指撃を開始し、各段の予告時間を個別に抽選する。</summary>
+    void StartOpponentAttack()
+    {
+        if (!battleSession.RequestAction(CombatantSide.Opponent, StateType.FingerStrike)) return;
+        attackHitsRemaining = opponentAI.RollDoubleAttack() ? 2 : 1;
+        opponentAttackPending = true;
+        attackTelegraphRemaining = opponentAI.RollTelegraphDelay();
+    }
+
+    /// <summary>フェイント後の相手状態を観測し、受付可能な行動を一度だけ要求する。</summary>
+    void TickFeintFollowUp(float dt, CombatantContext self, CombatantContext opponent)
+    {
+        if (opponent.CurrentState != StateType.None || battleSession.IsMatchEnded)
+        {
+            feintFollowUpPending = false;
+            return;
+        }
+        feintFollowUpRemaining -= dt;
+        if (feintFollowUpRemaining <= 0f) { feintFollowUpPending = false; return; }
+        bool startup = self.CurrentState == StateType.FingerStrike
+            && self.FingerStrike.Phase == FingerStrikePhase.Startup;
+        bool busy = self.CurrentState != StateType.None && self.CurrentState != StateType.Rest
+            && self.CurrentState != StateType.Taunt;
+        float healthRatio = opponent.Stats.MaxHealth > 0f ? opponent.Stats.Health / opponent.Stats.MaxHealth : 0f;
+        float cost = opponent.StaminaCostMultiplier;
+        var next = OpponentDecisionEngine.ChooseFeintFollowUp(startup, busy, opponent.Stats.Stamina,
+            opponent.Stats.MaxStamina, healthRatio, CombatantData.StaminaCostByAction.FingerStrike * cost,
+            CombatantData.StaminaCostByAction.Counter * cost, opponentAI.Rules.FeintRecoveryRatio);
+        if (next == FeintFollowUp.Wait) return;
+        feintFollowUpPending = false;
+        switch (next)
+        {
+            case FeintFollowUp.Counter:
+                // QTE確定時に既存の反応予約と同様に失効させる。
+                opponentCounterPending = true;
+                counterTargetSequence = self.FingerStrike.SequenceId;
+                opponentCounterDelayRemaining = opponentAI.RollReactiveCounterDelay();
+                break;
+            case FeintFollowUp.Rest:
+                battleSession.RequestAction(CombatantSide.Opponent, StateType.Rest);
+                break;
+            case FeintFollowUp.Attack:
+                StartOpponentAttack();
                 break;
         }
     }

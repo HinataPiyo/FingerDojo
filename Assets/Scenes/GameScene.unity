@@ -119,6 +119,37 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &31110745
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 31110746}
+  m_Layer: 0
+  m_Name: CenterPos
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &31110746
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 31110745}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.75, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &109451753
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3613,7 +3644,7 @@ MonoBehaviour:
         m_CallState: 2
   effect_Hit: {fileID: 5424460303727441523, guid: 10359ec5f06a67a4a83278b36024dfcf, type: 3}
   effect_Technique: {fileID: 6058184271372599556, guid: 9554234c0d37eb8488f409ecd921ff2c, type: 3}
-  pos_Effect_Technique: {fileID: 1607297166}
+  pos_Effect_Technique: {fileID: 31110746}
   text_Technique: {fileID: 711687681}
   effect_Rest: {fileID: 456392563}
   effect_Counter: {fileID: 6058184271372599556, guid: 0a28b617900353e428ad6d7557822f4a, type: 3}
@@ -5142,7 +5173,7 @@ MonoBehaviour:
         m_CallState: 2
   effect_Hit: {fileID: 5424460303727441523, guid: 10359ec5f06a67a4a83278b36024dfcf, type: 3}
   effect_Technique: {fileID: 6058184271372599556, guid: 9554234c0d37eb8488f409ecd921ff2c, type: 3}
-  pos_Effect_Technique: {fileID: 1507879638}
+  pos_Effect_Technique: {fileID: 31110746}
   text_Technique: {fileID: 711687681}
   effect_Rest: {fileID: 109451755}
   effect_Counter: {fileID: 6058184271372599556, guid: 0a28b617900353e428ad6d7557822f4a, type: 3}
@@ -8259,3 +8290,4 @@ SceneRoots:
   - {fileID: 214985221}
   - {fileID: 1507879638}
   - {fileID: 1607297166}
+  - {fileID: 31110746}

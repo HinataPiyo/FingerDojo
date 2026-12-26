@@ -6,7 +6,9 @@ namespace FingerDojo.EnemyAI.Core
     /// <summary>敵AIの難易度を表す。</summary>
     public enum EnemyDifficulty { Easy, Normal, Hard, Master, Transcendent }
     /// <summary>敵が選択できる行動を表す。</summary>
-    public enum OpponentIntent { None, Attack, Counter, Rest, Taunt, Technique }
+    public enum OpponentIntent { None, Attack, Counter, Rest, Taunt, Technique, Feint }
+    /// <summary>フェイント終了後に観測した状況から選ぶ行動。</summary>
+    public enum FeintFollowUp { Wait, Counter, Rest, Attack }
 
     /// <summary>敵AIが利用する乱数源の契約を定義する。</summary>
     public interface IRandomSource { float Next01(); }
@@ -26,25 +28,49 @@ namespace FingerDojo.EnemyAI.Core
     {
         public EnemyDifficulty Difficulty;
         public float ThinkDelay, Telegraph;
+        public float ThinkDelayMin, ThinkDelayMax, TelegraphMin, TelegraphMax;
+        public float FeintWeight, FeintRecoveryRatio = .65f;
+        public float ClashCounterChance;
+        public float TauntContinueFirst, TauntContinueSecond, TauntContinueThird, TauntContinueFourth;
         public float ReactiveCounterDelayMin, ReactiveCounterDelayMax;
         public float TechniqueMotionSuccess;
         public float StaminaMaxMultiplier = 1f, StaminaCostMultiplier = 1f, RestMultiplier = 1f, RestHealthMultiplier = 1f;
         public float AttackWeight = 70f, RestWeight = 20f, TauntWeight = 5f, TechniqueWeight = 5f;
+        public float NormalCounterWeight = 5f;
         public float ThreatFromTaunt = 15f;
         public float DoubleAttackChance;
         public bool CounterAsNormalAction;
         public float ReactiveCounterChance;
     }
 
+    /// <summary>通常行動の抽選候補と、その相対的な重みを表す。</summary>
+    public readonly struct ActionWeight
+    {
+        public readonly OpponentIntent Intent;
+        public readonly float Weight;
+        /// <summary>行動と抽選用の重みを保持する。</summary>
+        public ActionWeight(OpponentIntent intent, float weight) { Intent = intent; Weight = weight; }
+    }
+
+    /// <summary>AIの全難易度で共通する判断基準。</summary>
+    public static class EnemyAIConstants
+    {
+        public const float ThreatMax = 100f;
+        public const float ThreatDecayPerSecond = 3f;
+        public const float RepeatWindowSeconds = 4f;
+        public const int RepeatAttackCount = 3;
+        public const float RestStaminaThreshold = 5f;
+    }
+
     /// <summary>行動判断に必要な戦闘状況をまとめる。</summary>
     public readonly struct OpponentObservation
     {
         public readonly float DeltaTime, Stamina, MaxStamina, PlayerStamina;
-        public readonly bool CanAct, PlayerIsTaunting, PlayerIsUsingTechnique, PlayerIsAttacking;
+        public readonly bool CanAct, PlayerIsTaunting, PlayerIsUsingTechnique, PlayerIsAttacking, PlayerIsCounter;
         public OpponentObservation(float dt, float stamina, float maxStamina, float playerStamina,
-            bool canAct, bool playerTaunting, bool playerTechnique, bool playerAttacking)
+            bool canAct, bool playerTaunting, bool playerTechnique, bool playerAttacking, bool playerCounter = false)
         { DeltaTime=dt; Stamina=stamina; MaxStamina=maxStamina; PlayerStamina=playerStamina;
-          CanAct=canAct; PlayerIsTaunting=playerTaunting; PlayerIsUsingTechnique=playerTechnique; PlayerIsAttacking=playerAttacking; }
+          CanAct=canAct; PlayerIsTaunting=playerTaunting; PlayerIsUsingTechnique=playerTechnique; PlayerIsAttacking=playerAttacking; PlayerIsCounter=playerCounter; }
     }
 
     /// <summary>直近のプレイヤー攻撃履歴を管理する。</summary>
@@ -55,10 +81,10 @@ namespace FingerDojo.EnemyAI.Core
         /// <summary>記録した攻撃履歴を初期化する。</summary>
         public void Reset() { attacks.Clear(); clock=0f; }
         /// <summary>観測時間を進め、古い攻撃履歴を破棄する。</summary>
-        public void Tick(float dt) { clock+=Math.Max(0f,dt); while(attacks.Count>0 && clock-attacks.Peek()>4f) attacks.Dequeue(); }
+        public void Tick(float dt) { clock+=Math.Max(0f,dt); while(attacks.Count>0 && clock-attacks.Peek()>EnemyAIConstants.RepeatWindowSeconds) attacks.Dequeue(); }
         /// <summary>プレイヤーの攻撃時刻を記録する。</summary>
-        public void RecordPlayerAttack() { attacks.Enqueue(clock); while(attacks.Count>0 && clock-attacks.Peek()>4f) attacks.Dequeue(); }
-        public bool Repeating => attacks.Count>=3;
+        public void RecordPlayerAttack() { attacks.Enqueue(clock); while(attacks.Count>0 && clock-attacks.Peek()>EnemyAIConstants.RepeatWindowSeconds) attacks.Dequeue(); }
+        public bool Repeating => attacks.Count>=EnemyAIConstants.RepeatAttackCount;
     }
 
     /// <summary>敵の技モーションの成功確率を抽選する。</summary>
@@ -82,34 +108,88 @@ namespace FingerDojo.EnemyAI.Core
     {
         readonly DifficultyRules rules; readonly IRandomSource random;
         float thinkRemaining, threat;
+        public float Threat => threat;
+        public float ThinkRemaining => thinkRemaining;
         /// <summary>難易度設定と乱数源を使って行動判断を初期化する。</summary>
-        public OpponentDecisionEngine(DifficultyRules rules, IRandomSource random) { this.rules=rules; this.random=random; thinkRemaining=rules.ThinkDelay; }
+        public OpponentDecisionEngine(DifficultyRules rules, IRandomSource random) { this.rules=rules; this.random=random; thinkRemaining=RollThinkDelay(); }
         /// <summary>記録した攻撃履歴を初期化する。</summary>
-        public void Reset() { thinkRemaining=rules.ThinkDelay; threat=0f; }
-        /// <summary>煽りによる攻撃意欲を加算する。</summary>
-        public void AddTauntThreat() => threat=Math.Min(100f,threat+rules.ThreatFromTaunt);
-        /// <summary>観測状態と難易度に基づいて次の行動を選ぶ。</summary>
-        public OpponentIntent Decide(OpponentObservation o)
+        public void Reset() { thinkRemaining=RollThinkDelay(); threat=0f; }
+        /// <summary>範囲を補正して一度だけ抽選する。未設定なら固定値を使用する。</summary>
+        public static float RollTime(IRandomSource random, float min, float max, float fallback)
         {
-            threat=Math.Max(0f,threat-o.DeltaTime*3f);
+            if (min <= 0f || max <= 0f) return Math.Max(.05f, fallback);
+            min = Math.Max(.05f, min);
+            max = Math.Max(min, max);
+            return max > min ? min + (max - min) * random.Next01() : min;
+        }
+        /// <summary>次の通常判断までの待ち時間を抽選する。</summary>
+        float RollThinkDelay() => RollTime(random, rules.ThinkDelayMin, rules.ThinkDelayMax, rules.ThinkDelay);
+        /// <summary>煽りによる攻撃意欲を加算する。</summary>
+        public void AddTauntThreat() => threat=Math.Min(EnemyAIConstants.ThreatMax,threat+rules.ThreatFromTaunt);
+        /// <summary>実行時の抽選とEditorの割合表示で共通の通常行動候補を作る。</summary>
+        public static List<ActionWeight> GetNormalWeights(DifficultyRules rules, float threat, bool allowFeint = false)
+        {
+            var result = new List<ActionWeight>();
+            Add(result, OpponentIntent.Attack, rules.AttackWeight + threat);
+            Add(result, OpponentIntent.Rest, rules.RestWeight);
+            Add(result, OpponentIntent.Taunt, rules.TauntWeight);
+            Add(result, OpponentIntent.Technique, rules.TechniqueWeight);
+            if (rules.CounterAsNormalAction) Add(result, OpponentIntent.Counter, rules.NormalCounterWeight);
+            if (allowFeint) Add(result, OpponentIntent.Feint, rules.FeintWeight);
+            return result;
+        }
+        /// <summary>相手の確定済み行動を観測し、危険な状態では次の行動を保留する。</summary>
+        public static FeintFollowUp ChooseFeintFollowUp(bool strikeStartup, bool playerBusy,
+            float stamina, float maxStamina, float healthRatio, float attackCost, float counterCost, float recoveryRatio)
+        {
+            if (strikeStartup) return stamina >= counterCost ? FeintFollowUp.Counter : FeintFollowUp.Wait;
+            if (playerBusy) return FeintFollowUp.Wait;
+            float staminaRatio = maxStamina > 0f ? stamina / maxStamina : 0f;
+            if (staminaRatio < recoveryRatio || healthRatio < recoveryRatio || stamina < attackCost)
+                return FeintFollowUp.Rest;
+            return FeintFollowUp.Attack;
+        }
+        /// <summary>スタミナが休憩優先の基準を下回るか判定する。</summary>
+        public static bool NeedsRest(DifficultyRules rules, float stamina) =>
+            stamina < EnemyAIConstants.RestStaminaThreshold * Math.Max(0f, rules.StaminaCostMultiplier);
+        /// <summary>観測状態と難易度に基づいて次の行動を選ぶ。</summary>
+        public OpponentIntent Decide(OpponentObservation o, bool techniqueCycle = false, int tauntCount = 0, bool atMax = false)
+        {
+            threat=Math.Max(0f,threat-o.DeltaTime*EnemyAIConstants.ThreatDecayPerSecond);
             if(!o.CanAct) return OpponentIntent.None;
             if(o.PlayerIsUsingTechnique) return OpponentIntent.Attack;
-            thinkRemaining-=o.DeltaTime; if(thinkRemaining>0f) return OpponentIntent.None; thinkRemaining=rules.ThinkDelay;
-            if(o.Stamina<5f*Math.Max(0f,rules.StaminaCostMultiplier)) return OpponentIntent.Rest;
-            var items=new List<OpponentIntent>(); var weights=new List<float>();
-            Add(items,weights,OpponentIntent.Attack,rules.AttackWeight+threat);
-            Add(items,weights,OpponentIntent.Rest,rules.RestWeight);
-            Add(items,weights,OpponentIntent.Taunt,rules.TauntWeight);
-            Add(items,weights,OpponentIntent.Technique,rules.TechniqueWeight);
-            if(rules.CounterAsNormalAction) Add(items,weights,OpponentIntent.Counter,5f);
-            float total=0; foreach(float w in weights) total+=w;
+            thinkRemaining-=o.DeltaTime; if(thinkRemaining>0f) return OpponentIntent.None; thinkRemaining=RollThinkDelay();
+            if(NeedsRest(rules,o.Stamina)) return OpponentIntent.Rest;
+            if(techniqueCycle) return ChooseTechniqueCycle(tauntCount, atMax);
+            var items=GetNormalWeights(rules,threat,!o.PlayerIsAttacking && !o.PlayerIsUsingTechnique && !o.PlayerIsCounter);
+            float total=0; foreach(var item in items) total+=item.Weight;
             if(total<=0f) return OpponentIntent.Rest;
             float roll=random.Next01()*total;
-            for(int i=0;i<items.Count;i++) { roll-=weights[i]; if(roll<=0f) return items[i]; }
-            return items[items.Count-1];
+            for(int i=0;i<items.Count;i++) { roll-=items[i].Weight; if(roll<=0f) return ResolveNormalIntent(items[i].Intent, tauntCount, atMax); }
+            return ResolveNormalIntent(items[items.Count-1].Intent, tauntCount, atMax);
         }
+        /// <summary>煽りまたは技が候補になったとき、回数別の継続判断を行う。</summary>
+        OpponentIntent ResolveNormalIntent(OpponentIntent intent, int count, bool atMax) =>
+            intent == OpponentIntent.Taunt || intent == OpponentIntent.Technique ? ChooseTechniqueCycle(count, atMax) : intent;
+        /// <summary>指定回数の継続確率を取得し、上限では技を選ぶ。</summary>
+        public static float TauntContinuationChance(DifficultyRules r, int count)
+        {
+            float chance;
+            switch (count)
+            {
+                case 0: chance = r.TauntContinueFirst; break;
+                case 1: chance = r.TauntContinueSecond; break;
+                case 2: chance = r.TauntContinueThird; break;
+                case 3: chance = r.TauntContinueFourth; break;
+                default: return 0f;
+            }
+            return Math.Max(0f, Math.Min(1f, chance));
+        }
+        /// <summary>技倍率が上限なら技を選び、それ以外は一度だけ煽りを抽選する。</summary>
+        public OpponentIntent ChooseTechniqueCycle(int count, bool atMax) =>
+            !atMax && random.Next01() < TauntContinuationChance(rules, count) ? OpponentIntent.Taunt : OpponentIntent.Technique;
         /// <summary>正の重みを持つ行動候補を追加する。</summary>
-        static void Add(List<OpponentIntent> items,List<float> weights,OpponentIntent item,float weight)
-        { if(weight>0f) { items.Add(item); weights.Add(weight); } }
+        static void Add(List<ActionWeight> items,OpponentIntent item,float weight)
+        { if(weight>0f) items.Add(new ActionWeight(item,weight)); }
     }
 }

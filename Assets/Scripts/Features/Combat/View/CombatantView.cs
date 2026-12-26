@@ -188,8 +188,10 @@ public class CombatantView : MonoBehaviour
     /// <summary>カウンター成功時のエフェクト、テキスト、アニメーションを表示する。</summary>
     void OnCounterSucceeded()
     {
-        Instantiate(effect_Counter, pos_Effect_Counter.position, Quaternion.identity);
-        onCounterUI?.Invoke(pos_Effect_Counter.position);
+        // 演出参照が未設定でも成功通知を例外で中断せず、反撃の解決を継続する。
+        Vector3 position = pos_Effect_Counter != null ? pos_Effect_Counter.position : transform.position;
+        if (effect_Counter != null) Instantiate(effect_Counter, position, Quaternion.identity);
+        onCounterUI?.Invoke(position);
         anim.SetTrigger("Counter_Success");
     }
 

@@ -1,7 +1,6 @@
 using UnityEngine;
 using CombatState;
 using System;
-using UnityEditor.Build;
 
 /// <summary>
 /// 試合ごとに 2つ（Self / Opponent）生成される
@@ -28,6 +27,10 @@ public sealed class CombatantContext
     public CombatStateMachine StateMachine { get; }
     public StateType CurrentState => StateMachine.CurrentState;
     bool counterRetaliationActive;
+    // Impact要求後にAnimatorが中断されても、指撃の行動ロックを永久に残さない。
+    const float FingerStrikeEventTimeout = 1.5f;
+    float fingerStrikeEventElapsed;
+    int monitoredStrikeSequence = -1;
     /// <summary>反撃連撃中の再Counter禁止状態を保持し、変更を通知する。</summary>
     public bool CounterRetaliationActive
     {
@@ -169,6 +172,7 @@ public sealed class CombatantContext
     public void Tick(float dt)
     {
         if (Stats.Health <= 0f) return;
+        UpdateFingerStrikeEventGuard(dt);
         // Rest 状態の経過時間分だけ、CombatantStats の体力とスタミナを回復する。
         if (CurrentState == StateType.Rest) Stats.ApplyRest(dt);
 
@@ -186,6 +190,47 @@ public sealed class CombatantContext
         if (StateMachine.Tick(dt)) return;
 
         Debug.Log($"CurrentState: {CurrentState}, Side: {Side}");
+    }
+
+    /// <summary>Impact後の完了通知が失われた場合だけ、指撃の行動ロックを解除する。</summary>
+    void UpdateFingerStrikeEventGuard(float dt)
+    {
+        // Counterでキャンセルされた後に通知処理が中断されても、指撃状態を残さない。
+        // 通常は同じ呼び出し中にHit/Breakへ遷移するため、この復帰は次フレームの保険となる。
+        if (CurrentState == StateType.FingerStrike && (FingerStrike.Phase == FingerStrikePhase.Cancelled
+            || FingerStrike.Phase == FingerStrikePhase.Completed))
+        {
+            TryTransitionTo(StateType.None);
+            monitoredStrikeSequence = -1;
+            fingerStrikeEventElapsed = 0f;
+            return;
+        }
+        if (CurrentState != StateType.FingerStrike || !FingerStrike.IsImpactRequested)
+        {
+            monitoredStrikeSequence = -1;
+            fingerStrikeEventElapsed = 0f;
+            return;
+        }
+        if (monitoredStrikeSequence != FingerStrike.SequenceId)
+        {
+            monitoredStrikeSequence = FingerStrike.SequenceId;
+            fingerStrikeEventElapsed = 0f;
+        }
+        fingerStrikeEventElapsed += Math.Max(0f, dt);
+        if (fingerStrikeEventElapsed < FingerStrikeEventTimeout) return;
+
+        // 命中済みなら通常の完了通知を通し、未命中ならダメージを発生させずに中止する。
+        // 完了通知は連撃やAIの次行動にも接続されているため、命中済みは完了通知を経由する。
+        Debug.LogWarning($"FingerStrike AnimationEvent timeout: {Side}, {FingerStrike.SequenceId}, {FingerStrike.Phase}");
+        if (FingerStrike.Phase == FingerStrikePhase.ImpactCommitted)
+            FingerStrike.CompleteSequence(FingerStrike.SequenceId);
+        else
+        {
+            FingerStrike.Cancel();
+            TryTransitionTo(StateType.None);
+        }
+        monitoredStrikeSequence = -1;
+        fingerStrikeEventElapsed = 0f;
     }
 
     /// <summary>
