@@ -63,14 +63,26 @@ namespace FingerDojo.EnemyAI.Core
     }
 
     /// <summary>行動判断に必要な戦闘状況をまとめる。</summary>
+    public readonly struct RecoverySnapshot
+    {
+        public readonly float Health, MaxHealth, Stamina, MaxStamina, HealthPerSecond, StaminaPerSecond, Duration, ActionCost;
+        /// <summary>休憩の実回復量を見積もるための現在値と回復速度を保持する。</summary>
+        public RecoverySnapshot(float health, float maxHealth, float stamina, float maxStamina,
+            float healthPerSecond, float staminaPerSecond, float duration, float actionCost)
+        { Health=health; MaxHealth=maxHealth; Stamina=stamina; MaxStamina=maxStamina;
+          HealthPerSecond=healthPerSecond; StaminaPerSecond=staminaPerSecond; Duration=duration; ActionCost=actionCost; }
+    }
+
+    /// <summary>通常行動判断に必要な戦闘状況をまとめる。</summary>
     public readonly struct OpponentObservation
     {
         public readonly float DeltaTime, Stamina, MaxStamina, PlayerStamina;
         public readonly bool CanAct, PlayerIsTaunting, PlayerIsUsingTechnique, PlayerIsAttacking, PlayerIsCounter;
+        public readonly RecoverySnapshot? Recovery;
         public OpponentObservation(float dt, float stamina, float maxStamina, float playerStamina,
-            bool canAct, bool playerTaunting, bool playerTechnique, bool playerAttacking, bool playerCounter = false)
+            bool canAct, bool playerTaunting, bool playerTechnique, bool playerAttacking, bool playerCounter = false, RecoverySnapshot? recovery = null)
         { DeltaTime=dt; Stamina=stamina; MaxStamina=maxStamina; PlayerStamina=playerStamina;
-          CanAct=canAct; PlayerIsTaunting=playerTaunting; PlayerIsUsingTechnique=playerTechnique; PlayerIsAttacking=playerAttacking; PlayerIsCounter=playerCounter; }
+          CanAct=canAct; PlayerIsTaunting=playerTaunting; PlayerIsUsingTechnique=playerTechnique; PlayerIsAttacking=playerAttacking; PlayerIsCounter=playerCounter; Recovery=recovery; }
     }
 
     /// <summary>直近のプレイヤー攻撃履歴を管理する。</summary>
@@ -127,11 +139,11 @@ namespace FingerDojo.EnemyAI.Core
         /// <summary>煽りによる攻撃意欲を加算する。</summary>
         public void AddTauntThreat() => threat=Math.Min(EnemyAIConstants.ThreatMax,threat+rules.ThreatFromTaunt);
         /// <summary>実行時の抽選とEditorの割合表示で共通の通常行動候補を作る。</summary>
-        public static List<ActionWeight> GetNormalWeights(DifficultyRules rules, float threat, bool allowFeint = false)
+        public static List<ActionWeight> GetNormalWeights(DifficultyRules rules, float threat, bool allowFeint = false, float restScale = 1f)
         {
             var result = new List<ActionWeight>();
             Add(result, OpponentIntent.Attack, rules.AttackWeight + threat);
-            Add(result, OpponentIntent.Rest, rules.RestWeight);
+            Add(result, OpponentIntent.Rest, rules.RestWeight * restScale);
             Add(result, OpponentIntent.Taunt, rules.TauntWeight);
             Add(result, OpponentIntent.Technique, rules.TechniqueWeight);
             if (rules.CounterAsNormalAction) Add(result, OpponentIntent.Counter, rules.NormalCounterWeight);
@@ -140,10 +152,17 @@ namespace FingerDojo.EnemyAI.Core
         }
         /// <summary>相手の確定済み行動を観測し、危険な状態では次の行動を保留する。</summary>
         public static FeintFollowUp ChooseFeintFollowUp(bool strikeStartup, bool playerBusy,
-            float stamina, float maxStamina, float healthRatio, float attackCost, float counterCost, float recoveryRatio)
+            float stamina, float maxStamina, float healthRatio, float attackCost, float counterCost, float recoveryRatio,
+            DifficultyRules rules = null, RecoverySnapshot? recovery = null)
         {
             if (strikeStartup) return stamina >= counterCost ? FeintFollowUp.Counter : FeintFollowUp.Wait;
             if (playerBusy) return FeintFollowUp.Wait;
+            if (rules != null && rules.Difficulty < EnemyDifficulty.Master && recovery.HasValue)
+            {
+                var s = recovery.Value;
+                if (stamina < attackCost && NeedsRecoveryRest(rules, stamina, recovery)) return FeintFollowUp.Rest;
+                return RecoveryRestScale(rules, s) >= 1f ? FeintFollowUp.Rest : FeintFollowUp.Attack;
+            }
             float staminaRatio = maxStamina > 0f ? stamina / maxStamina : 0f;
             if (staminaRatio < recoveryRatio || healthRatio < recoveryRatio || stamina < attackCost)
                 return FeintFollowUp.Rest;
@@ -152,6 +171,31 @@ namespace FingerDojo.EnemyAI.Core
         /// <summary>スタミナが休憩優先の基準を下回るか判定する。</summary>
         public static bool NeedsRest(DifficultyRules rules, float stamina) =>
             stamina < EnemyAIConstants.RestStaminaThreshold * Math.Max(0f, rules.StaminaCostMultiplier);
+        /// <summary>EasyからHardでは有効回復量によって休憩重みを調整する。</summary>
+        public static float RecoveryRestScale(DifficultyRules rules, RecoverySnapshot s)
+        {
+            if (rules.Difficulty >= EnemyDifficulty.Master) return 1f;
+            float hpGain = EffectiveGain(s.Health, s.MaxHealth, s.HealthPerSecond, s.Duration);
+            float stGain = EffectiveGain(s.Stamina, s.MaxStamina, s.StaminaPerSecond, s.Duration);
+            float hpRatio = s.MaxHealth > 0f ? hpGain / s.MaxHealth : 0f;
+            float stRatio = s.MaxStamina > 0f ? stGain / s.MaxStamina : 0f;
+            // 回復が2%未満なら通常候補から外し、10%で元の重みまで戻す。
+            float gain = Math.Max(hpRatio, stRatio);
+            if (gain < .02f) return 0f;
+            float scale = Math.Min(1f, gain / .1f);
+            if (s.MaxHealth > 0f && s.Health / s.MaxHealth <= .4f) scale = Math.Min(2f, scale * 2f);
+            return scale;
+        }
+        /// <summary>上限と不足量を考慮した休憩一回の有効回復量を返す。</summary>
+        static float EffectiveGain(float current, float max, float rate, float duration) =>
+            Math.Max(0f, Math.Min(max - current, max * Math.Max(0f, rate) * Math.Max(0f, duration)));
+        /// <summary>行動費用が不足し、休憩でスタミナを回復できる場合に休憩を優先する。</summary>
+        public static bool NeedsRecoveryRest(DifficultyRules rules, float stamina, RecoverySnapshot? recovery)
+        {
+            if (rules.Difficulty >= EnemyDifficulty.Master || !recovery.HasValue) return NeedsRest(rules, stamina);
+            var s = recovery.Value;
+            return stamina < s.ActionCost && EffectiveGain(s.Stamina, s.MaxStamina, s.StaminaPerSecond, s.Duration) > 0f;
+        }
         /// <summary>観測状態と難易度に基づいて次の行動を選ぶ。</summary>
         public OpponentIntent Decide(OpponentObservation o, bool techniqueCycle = false, int tauntCount = 0, bool atMax = false)
         {
@@ -159,11 +203,12 @@ namespace FingerDojo.EnemyAI.Core
             if(!o.CanAct) return OpponentIntent.None;
             if(o.PlayerIsUsingTechnique) return OpponentIntent.Attack;
             thinkRemaining-=o.DeltaTime; if(thinkRemaining>0f) return OpponentIntent.None; thinkRemaining=RollThinkDelay();
-            if(NeedsRest(rules,o.Stamina)) return OpponentIntent.Rest;
+            if(NeedsRecoveryRest(rules,o.Stamina,o.Recovery)) return OpponentIntent.Rest;
             if(techniqueCycle) return ChooseTechniqueCycle(tauntCount, atMax);
-            var items=GetNormalWeights(rules,threat,!o.PlayerIsAttacking && !o.PlayerIsUsingTechnique && !o.PlayerIsCounter);
+            float restScale = o.Recovery.HasValue ? RecoveryRestScale(rules, o.Recovery.Value) : 1f;
+            var items=GetNormalWeights(rules,threat,!o.PlayerIsAttacking && !o.PlayerIsUsingTechnique && !o.PlayerIsCounter, restScale);
             float total=0; foreach(var item in items) total+=item.Weight;
-            if(total<=0f) return OpponentIntent.Rest;
+            if(total<=0f) return OpponentIntent.None;
             float roll=random.Next01()*total;
             for(int i=0;i<items.Count;i++) { roll-=items[i].Weight; if(roll<=0f) return ResolveNormalIntent(items[i].Intent, tauntCount, atMax); }
             return ResolveNormalIntent(items[items.Count-1].Intent, tauntCount, atMax);

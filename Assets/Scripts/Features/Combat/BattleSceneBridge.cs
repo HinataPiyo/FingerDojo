@@ -449,12 +449,15 @@ public sealed class BattleSceneBridge : MonoBehaviour
             self.Stats.Stamina, canAct, self.CurrentState == StateType.Taunt,
             self.CurrentState == StateType.Technique,
             self.CurrentState == StateType.FingerStrike || self.CurrentState == StateType.TechniqueSuccess,
-            self.CurrentState == StateType.Counter || self.CurrentState == StateType.CounterSuccess);
+            self.CurrentState == StateType.Counter || self.CurrentState == StateType.CounterSuccess,
+            GetRecoverySnapshot(opponent));
         bool gaugeAtMax = opponent.Technique.Multiplier >= opponent.Data.TechniqueMaxMultiplier - 0.0001f;
         // 技を選んだ後に費用が不足した場合は、休憩後も技の選択を維持する。
         float techniqueCost = CombatantData.StaminaCostByAction.Technique * opponent.StaminaCostMultiplier;
         OpponentIntent intent = opponentTechniqueQueued && canAct
-            ? (opponent.Stats.Stamina >= techniqueCost ? OpponentIntent.Technique : OpponentIntent.Rest)
+            ? (opponent.Stats.Stamina >= techniqueCost ? OpponentIntent.Technique
+                : opponent.Stats.MaxStamina >= techniqueCost && opponent.Stats.RestStaminaRatePerSecond > 0f
+                    ? OpponentIntent.Rest : OpponentIntent.None)
             : opponentAI.Decide(observation, opponentTechniqueCycle, opponentTauntCount, gaugeAtMax);
         // 煽り・技の選択に入った後は、技が受理されるまで回数別判断を継続する。
         if (intent == OpponentIntent.Taunt || intent == OpponentIntent.Technique) opponentTechniqueCycle = true;
@@ -501,6 +504,15 @@ public sealed class BattleSceneBridge : MonoBehaviour
         attackTelegraphRemaining = opponentAI.RollTelegraphDelay();
     }
 
+    /// <summary>戦闘データに難易度補正を適用した休憩回復速度をAIへ渡す。</summary>
+    static RecoverySnapshot GetRecoverySnapshot(CombatantContext opponent)
+    {
+        var stats = opponent.Stats;
+        return new RecoverySnapshot(stats.Health, stats.MaxHealth, stats.Stamina, stats.MaxStamina,
+            stats.RestHealthRatePerSecond, stats.RestStaminaRatePerSecond, opponent.Data.RestDuration,
+            CombatantData.StaminaCostByAction.FingerStrike * opponent.StaminaCostMultiplier);
+    }
+
     /// <summary>フェイント後の相手状態を観測し、受付可能な行動を一度だけ要求する。</summary>
     void TickFeintFollowUp(float dt, CombatantContext self, CombatantContext opponent)
     {
@@ -519,7 +531,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
         float cost = opponent.StaminaCostMultiplier;
         var next = OpponentDecisionEngine.ChooseFeintFollowUp(startup, busy, opponent.Stats.Stamina,
             opponent.Stats.MaxStamina, healthRatio, CombatantData.StaminaCostByAction.FingerStrike * cost,
-            CombatantData.StaminaCostByAction.Counter * cost, opponentAI.Rules.FeintRecoveryRatio);
+            CombatantData.StaminaCostByAction.Counter * cost, opponentAI.Rules.FeintRecoveryRatio,
+            opponentAI.Rules, GetRecoverySnapshot(opponent));
         if (next == FeintFollowUp.Wait) return;
         feintFollowUpPending = false;
         switch (next)

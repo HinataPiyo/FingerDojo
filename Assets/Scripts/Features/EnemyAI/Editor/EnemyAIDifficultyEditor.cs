@@ -166,12 +166,18 @@ public sealed class EnemyAIDifficultyEditor : Editor
         }
         bool strike = scenario == PlayerScenario.FingerStrike || scenario == PlayerScenario.RepeatedFingerStrike;
         bool busy = scenario == PlayerScenario.Counter || scenario == PlayerScenario.Technique || strike;
+        float maxStamina = 50f * r.StaminaMaxMultiplier;
+        // プレビューは敵の基礎値100HP・50ST・2秒・各10%/秒を仮定する。
+        var recovery = new RecoverySnapshot(healthRatio * 100f, 100f, stamina, maxStamina,
+            .1f * r.RestHealthMultiplier, .1f * r.RestMultiplier, 2f,
+            CombatantData.StaminaCostByAction.FingerStrike * r.StaminaCostMultiplier);
+        EditorGUILayout.LabelField("通常Rest重み補正", OpponentDecisionEngine.RecoveryRestScale(r, recovery).ToString("F2"));
         var follow = OpponentDecisionEngine.ChooseFeintFollowUp(strike, busy, stamina,
             Mathf.Max(0f, 50f * r.StaminaMaxMultiplier), healthRatio,
             CombatantData.StaminaCostByAction.FingerStrike * r.StaminaCostMultiplier,
-            CombatantData.StaminaCostByAction.Counter * r.StaminaCostMultiplier, r.FeintRecoveryRatio);
+            CombatantData.StaminaCostByAction.Counter * r.StaminaCostMultiplier, r.FeintRecoveryRatio, r, recovery);
         EditorGUILayout.LabelField("フェイント後の判断例", follow.ToString());
-        EditorGUILayout.HelpBox("最大スタミナ50の仮定です。指撃は予備動作中、技・Counterは行動中と仮定します。", MessageType.None);
+        EditorGUILayout.HelpBox("基礎HP100・ST50・休憩2秒・各10%/秒を仮定します。指撃は予備動作中、技・Counterは行動中と仮定します。", MessageType.None);
         if (strike)
         {
             var ai = new OpponentAIService(r, seed);
@@ -204,14 +210,15 @@ public sealed class EnemyAIDifficultyEditor : Editor
             EditorGUILayout.HelpBox("敵が行動可能なら、通常の思考待ちより先に攻撃を要求します。", MessageType.Info);
             return;
         }
-        if (OpponentDecisionEngine.NeedsRest(r, stamina))
+        if (OpponentDecisionEngine.NeedsRecoveryRest(r, stamina, recovery))
         {
             EditorGUILayout.HelpBox("次の通常判断ではスタミナ不足により休憩を選びます。", MessageType.Info);
             return;
         }
         float effectiveThreat = scenario == PlayerScenario.Taunt ? Mathf.Min(EnemyAIConstants.ThreatMax, threat + r.ThreatFromTaunt) : threat;
         bool allowFeint = scenario == PlayerScenario.Idle || scenario == PlayerScenario.Taunt || scenario == PlayerScenario.Rest;
-        var weights = OpponentDecisionEngine.GetNormalWeights(r, effectiveThreat, allowFeint);
+        var weights = OpponentDecisionEngine.GetNormalWeights(r, effectiveThreat, allowFeint,
+            OpponentDecisionEngine.RecoveryRestScale(r, recovery));
         float total = 0f;
         foreach (var item in weights) total += item.Weight;
         Section("次の通常抽選の割合");

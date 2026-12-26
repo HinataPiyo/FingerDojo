@@ -16,7 +16,7 @@ public static class EnemyAIEditorTimeline
         const float step = .05f;
         const int maxLines = 120;
         const float baseStamina = 50f;
-        const float baseRestRate = .2f;
+        const float baseRestRate = .1f;
         var ai = new OpponentAIService(rules, seed);
         var lines = new List<string>();
         var counts = new Dictionary<OpponentIntent, int>();
@@ -26,6 +26,11 @@ public static class EnemyAIEditorTimeline
         bool techniqueCycle = false;
         int tauntCount = 0;
         int reserved = 0, startedCounters = 0, techniqueSuccess = 0, techniqueFail = 0;
+
+        // タイムラインでは被ダメージを再現せず、敵の基礎回復値を仮定する。
+        RecoverySnapshot Recovery() => new RecoverySnapshot(100f, 100f, stamina, maxStamina,
+            .1f * rules.RestHealthMultiplier, baseRestRate * rules.RestMultiplier, 2f,
+            CombatantData.StaminaCostByAction.FingerStrike * rules.StaminaCostMultiplier);
 
         void Log(float time, string message)
         {
@@ -118,7 +123,7 @@ public static class EnemyAIEditorTimeline
                 bool startup = time - lastStrike < .5f;
                 var follow = OpponentDecisionEngine.ChooseFeintFollowUp(startup, false, stamina,
                     maxStamina, 1f, CombatantData.StaminaCostByAction.FingerStrike * rules.StaminaCostMultiplier,
-                    CombatantData.StaminaCostByAction.Counter * rules.StaminaCostMultiplier, rules.FeintRecoveryRatio);
+                    CombatantData.StaminaCostByAction.Counter * rules.StaminaCostMultiplier, rules.FeintRecoveryRatio, rules, Recovery());
                 feintFollowUp = false;
                 if (follow == FeintFollowUp.Counter)
                 {
@@ -130,7 +135,7 @@ public static class EnemyAIEditorTimeline
                 else if (follow == FeintFollowUp.Attack) StartAction(OpponentIntent.Attack, time);
                 continue;
             }
-            var observation = new OpponentObservation(step, stamina, maxStamina, 50f, true, false, false, false);
+            var observation = new OpponentObservation(step, stamina, maxStamina, 50f, true, false, false, false, false, Recovery());
             var intent = ai.Decide(observation, techniqueCycle, tauntCount, tauntCount >= 4);
             if (intent != OpponentIntent.None)
             {
