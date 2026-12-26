@@ -1,6 +1,5 @@
 using System;
 using FingerDojo.EnemyAI.Core;
-using FingerDojo.EnemyAI.Data;
 
 namespace FingerDojo.EnemyAI.Presentation
 {

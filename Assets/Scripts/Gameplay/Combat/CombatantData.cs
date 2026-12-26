@@ -1,16 +1,6 @@
-using System;
+using System; 
 using UnityEngine;
 using UnityEngine.Serialization;
-
-/// <summary>戦闘参加者の設定データをアセットとして保持する。</summary>
-[CreateAssetMenu(fileName = "CombatantData", menuName = "CombatantData")]
-public class CombatantDataSO : ScriptableObject
-{
-    [SerializeField] CombatantSide side;
-    [SerializeField] CombatantData data;
-    public CombatantSide Side => side;
-    public CombatantData Data => data;
-}
 
 /// <summary>体力や威力などの戦闘設定を保持する。</summary>
 [System.Serializable]

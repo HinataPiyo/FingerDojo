@@ -20,7 +20,7 @@
 
 | 対象 | 現行確認 | 設計への影響 |
 |---|---|---|
-| 戦闘Session | `BattleRoot.cs` 内の `BattleSession` が Self/Opponent の `CombatantContext`、行動要求、Tick、`CombatActionResolver` を所有 | 添付指示にある `BattleRoot` はクラス名ではない。接続先は `BattleSession` |
+| 戦闘Session | `BattleSession.cs` 内の `BattleSession` が Self/Opponent の `CombatantContext`、行動要求、Tick、`CombatActionResolver` を所有 | 添付指示にある `BattleRoot` はクラス名ではない。接続先は `BattleSession` |
 | Scene接続 | `BattleSceneBridge.Awake()` がSession生成、`OnEnable()` が入力・QTE・ViewをBindし、`Update()` からSession.Tickを呼ぶ | AIを別MonoBehaviourの独立Updateで動かさず、Sessionの更新系列に一つだけ接続する |
 | Opponent入力 | `BattleSession.Tick` にあったSpace/B/VキーのOpponent操作処理を削除済み | Opponentの通常行動入口はAI Adapterに一本化 |
 | Opponent View | BridgeはOpponent ViewをBindするが、Technique QTEイベントはSelfのみをQTE UIへ接続する | 合意どおりNPC TechniqueはQTE UIを使わず、モーション成功確率で処理する |
@@ -62,7 +62,7 @@
 ```text
 Assets/Scripts/Features/
 ├── Combat/                              # 既存。共有戦闘モデルと解決
-│   ├── BattleRoot.cs                    # BattleSession
+│   ├── BattleSession.cs                    # BattleSession
 │   ├── CombatantContext.cs
 │   ├── CombatStateMachine.cs
 │   ├── CombatActionResolver.cs
@@ -73,7 +73,7 @@ Assets/Scripts/Features/
     ├── Core/                            # Unity非依存の判断モデル / EnemyAI.Core.asmdef
     │   └── OpponentAI.cs               # Core値型/判断器/PatternTracker/乱数/Technique判定
     ├── Data/                            # Unity assetとCore設定の変換 / EnemyAI.Data.asmdef
-    │   └── EnemyAIDifficulty.cs         # EnemyAIDifficultySO / 選択中Difficulty
+    │   └── EnemyAIDifficultySO.cs         # EnemyAIDifficultySO / 選択中Difficulty
     └── Presentation/                    # AI service / EnemyAI.Presentation.asmdef
         └── OpponentAIService.cs         # Coreサービスの薄いadapter
 

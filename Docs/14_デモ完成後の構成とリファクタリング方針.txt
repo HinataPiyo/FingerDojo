@@ -1,0 +1,55 @@
+デモ完成後の構成とリファクタリング方針
+
+1. 調査範囲
+Assets/Scriptsの実行時コード、Editorコード、asmdef、GameSceneの参照、Prefabのスクリプト参照、Docsのパスを確認した。
+Unityの自動生成csproj、Library、Tempは編集対象の設計資料に含めない。
+アセットの削除判断にはコード参照に加え、Scene、Prefab、AnimationEventからの参照が必要となる。
+
+2. 責務と配置
+Coreはシーン遷移とシーン寿命の管理を担当する。
+Features/Combatは戦闘モデルと行動受付を所有する。BattleSessionが両者を接続する。
+BattleSceneBridgeはUnityの入力、表示、AIをSessionへ接続する。戦闘ルールの最終判定はSessionに置く。
+Combat/Stateは指撃、Counter、技、休憩、煽り、Breakの各進行を管理する。
+Combat/ViewはAnimator、QTE、表示を担当する。命中と完了はRelayからモデルへ通知する。
+EnemyAI/CoreはUnity非依存の判断、抽選、履歴を担当する。
+EnemyAI/DataはScriptableObjectと実行ルールの変換を担当する。
+EnemyAI/Presentationは既存名を維持し、Coreの判断と乱数・履歴を接続する。
+EnemyAI/Editorは設定編集と概算プレビューを担当する。実行時コードからUnityEditorを参照しない。
+Utility/Animationは演出通知と補間、Audioは音声、UIは画面操作を担当する。
+
+3. 今回の整理
+BattleRoot.csを実際の型名に合わせてBattleSession.csへ変更した。
+TechniquteQTEをTechniqueQTEへ訂正し、シーンの型名表示も更新した。
+EnemyAIDifficultySOのファイル名を型名に合わせた。
+AnimationClipUtilityをEditorへ移し、Editor専用の機能を分離した。
+移動したスクリプトのmetaを引き継ぎ、既存GUIDを保持した。
+CombatantDataをSOから分離した。既存のインラインシリアライズ形式は維持した。
+EffectTweenを演出通知から分離した。TechniqueCycleStateへ煽り進行の記録を移した。
+戦闘の行動受付と倍率は引き続き戦闘モデルが所有する。
+EnemyAIのサービスが参照していないDataアセンブリへの依存を削除した。
+EffectEventsの綴りを整理し、FormerlySerializedAsで既存設定を引き継ぐ。
+
+4. 命名規則
+クラス・ファイル・公開メソッドはPascalCase。MonoBehaviourとSOは型名とファイル名を一致させる。
+新規の非公開フィールドと引数はcamelCase。時間はSeconds、割合はRatio、確率はChanceを付ける。
+既存のInspectorフィールド、UnityEvent、AnimationEventは参照を確認してから改名する。
+シリアライズ済みフィールドの改名にはFormerlySerializedAsを使用する。
+Unityのスクリプト移動ではmetaを一緒に移動し、GUIDを再生成しない。
+C#の変更箇所には日本語XML summaryを付け、イベント順序と終了条件の意図を記載する。
+
+5. 不要物の扱い
+AnimationDisableはUIエフェクトPrefabとシーンから参照される。EffectEventsはParticle Prefabから参照される。
+SceneChangeButtonはGameSceneから参照される。いずれも削除対象にしない。
+未参照に見えるアセットは動的生成、AnimationEvent、Inspector接続も確認してから削除する。
+今回、参照の有無を確定できないアセットは保持した。
+
+6. 今後の段階的な改善
+BattleSceneBridgeに集まる予約処理は、状態イベントの順序を固定したテストを追加してから分離する。
+Combatのasmdef化は依存先のAudio・演出・UIを整理した後に検討する。
+既存のグローバル型の名前空間移行はシーン・Prefab・外部参照を検証できる段階で行う。
+Unity生成ファイルは再生成に任せ、手書きの設計情報はDocsに置く。
+
+7. 検証
+Unityを開いて再インポート後、Missing Script、SO参照、Editor表示とビルドを確認する。
+指撃、Counter、連撃、技、Rest、煽り、BreakOut、勝敗、画面遷移を順に確認する。
+アニメーションイベントとUIの永続リスナーが動くことを確認する。
