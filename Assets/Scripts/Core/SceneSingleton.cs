@@ -15,6 +15,7 @@ public abstract partial class SceneSingleton<T> : MonoBehaviour where T : SceneS
     [SerializeField] bool dontDestroy = false;
     bool initialized;
 
+    /// <summary>シーン内のインスタンスを登録し、派生クラスの初期化を呼び出す。</summary>
     void Awake()
     {
         if (Instance != null && Instance != this && Instance.dontDestroy)
@@ -40,6 +41,7 @@ public abstract partial class SceneSingleton<T> : MonoBehaviour where T : SceneS
         OnSingletonAwake();
     }
 
+    /// <summary>登録を解除し、派生クラスの終了処理を呼び出す。</summary>
     void OnDestroy()
     {
         if (initialized) OnSingletonDestroy();

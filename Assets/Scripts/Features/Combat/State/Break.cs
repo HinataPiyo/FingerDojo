@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace CombatState
 {
+    /// <summary>ブレイク残数と成立通知を管理する。</summary>
     public class Break
     {
         public bool IsBroken => BreakCount <= 0;
@@ -11,6 +12,7 @@ namespace CombatState
         public event System.Action<bool> OnBreakOut;
         int maxBreak;
 
+        /// <summary>ブレイク残数の上限と現在値を設定する。</summary>
         public Break(int breakCount)
         {
             maxBreak = breakCount;
@@ -32,6 +34,7 @@ namespace CombatState
         /// </summary>
         public bool BreakCountDown()
         {
+            if (BreakCount <= 0) return true;
             BreakCount--;
             BreakCount = Mathf.Max(0, BreakCount);
             OnBreakCountChanged?.Invoke(BreakCount);

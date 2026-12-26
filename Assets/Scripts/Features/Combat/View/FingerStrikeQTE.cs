@@ -50,6 +50,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
     float resultElapsed;
     bool movingForward;
 
+    /// <summary>停止ボタンを接続し、初期表示を設定する。</summary>
     void Awake()
     {
         // Inspector の Button イベントに依存せず、このコンポーネントで入力を受け取る。
@@ -59,11 +60,13 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         gameObject.SetActive(false);
     }
 
+    /// <summary>停止ボタンのイベント購読を解除する。</summary>
     void OnDestroy()
     {
         stopButton.onClick.RemoveListener(Stop);
     }
 
+    /// <summary>実行中のバーと結果表示の時間を進める。</summary>
     void Update()
     {
         switch (state)
@@ -79,6 +82,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         }
     }
 
+    /// <summary>前回の値を初期化して指撃QTEを開始する。</summary>
     public void StartQTE()
     {
         // 前回結果や途中の位置を持ち越さず、毎回左端から開始する。
@@ -89,6 +93,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         state = QTEState.Running;
     }
 
+    /// <summary>バーを停止して評価を確定し、結果を通知する。</summary>
     void Stop()
     {
         // 連続クリックや結果表示中の再判定を受け付けない。
@@ -102,6 +107,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         OnTimingDecided?.Invoke(grade);
     }
 
+    /// <summary>経過時間に応じてバーを往復させる。</summary>
     void AdvanceBar(float deltaTime)
     {
         elapsed += deltaTime;
@@ -129,6 +135,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         return TimingGrade.Bad;
     }
 
+    /// <summary>評価に対応する結果表示を切り替える。</summary>
     void ShowResult(TimingGrade grade)
     {
         // 前回表示が残っていても複数の結果が同時に見えないよう、先に全て隠す。
@@ -142,6 +149,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         }
     }
 
+    /// <summary>すべての評価表示を隠す。</summary>
     void HideResultTexts()
     {
         perfectTimingText.SetActive(false);
@@ -150,6 +158,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         badTimingText.SetActive(false);
     }
 
+    /// <summary>バー位置と経過時間を初期化する。</summary>
     void ResetValues()
     {
         // QTE の進行データだけを初期化する。表示状態の切り替えは StartQTE/Finish が担当。
@@ -161,6 +170,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         slider.value = position;
     }
 
+    /// <summary>QTE表示を終了して非表示にする。</summary>
     void Finish()
     {
         // 結果表示時間が終わった後にだけ UI を閉じる。

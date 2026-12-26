@@ -8,6 +8,7 @@ public class EffectEvents : MonoBehaviour
     [SerializeField] float delayDestroyTime = 0;
     [SerializeField] bool isAwakeDeth = true;
 
+    /// <summary>自動破棄が有効なら指定時間後に対象を破棄する。</summary>
     void Start()
     {
         if (isAwakeDeth)

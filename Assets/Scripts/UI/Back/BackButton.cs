@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+/// <summary>画面を戻るボタンの操作を処理する。</summary>
 public class BackButton : MonoBehaviour
 {
     /// <summary>

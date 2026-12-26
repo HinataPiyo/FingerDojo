@@ -10,6 +10,7 @@ public class TitleUIManager : SceneSingleton<TitleUIManager>
     [SerializeField] Canvas homeCnavas;
     [SerializeField] Canvas difficultyCanvas;
 
+    /// <summary>タイトル画面の初期表示を設定する。</summary>
     protected override void OnSingletonAwake()
     {
         Initialize();

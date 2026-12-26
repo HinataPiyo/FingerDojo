@@ -1,4 +1,4 @@
-using UnityEditor.Build;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,50 +21,113 @@ public class PlayerCommandInput : MonoBehaviour
     [Header("Button CanvasGroup")]
     [SerializeField] CanvasGroup btnCanvasGroup;
 
-    BattleRoot battleRoot;
-    System.Action<StateType, StateType> OnCommandChanged;
+    BattleSession battleSession;
+    EventSubscriptionScope subscriptions;
+    Dictionary<StateType, Button> commands = new Dictionary<StateType, Button>();
 
-    public void Bind(BattleRoot root)
+    /// <summary>戦闘セッションとボタンを接続し、押下可否を反映する。</summary>
+    public void Bind(BattleSession root)
     {
         Unbind();
-        battleRoot = root;
+        battleSession = root;
 
-        btn_FingerStrike.onClick.AddListener(() => OnCommand(StateType.FingerStrike, true));
-        btn_Counter.onClick.AddListener(() => OnCommand(StateType.Counter));
-        btn_Rest.onClick.AddListener(() => OnCommand(StateType.Rest));
-        btn_Taunt.onClick.AddListener(() => OnCommand(StateType.Taunt));
-        btn_Technique.onClick.AddListener(() => OnCommand(StateType.Technique));
+        btn_FingerStrike.onClick.AddListener(OnFingerStrikeClicked);
+        btn_Counter.onClick.AddListener(OnCounterClicked);
+        btn_Rest.onClick.AddListener(OnRestClicked);
+        btn_Taunt.onClick.AddListener(OnTauntClicked);
+        btn_Technique.onClick.AddListener(OnTechniqueClicked);
 
         // 他行動中はボタンを無効化する
-        OnCommandChanged += (prev, next) => SetButtonsInteractable(next == StateType.None);
-        battleRoot.Self.CommandChanged += OnCommandChanged;
+        subscriptions = new EventSubscriptionScope();
+        subscriptions.Subscribe<System.Action<StateType, StateType>>(
+            h => battleSession.Self.StateChanged += h,
+            h => battleSession.Self.StateChanged -= h,
+            OnStateChanged);
+        subscriptions.Subscribe<System.Action>(
+            h => battleSession.Self.ActionAvailabilityChanged += h,
+            h => battleSession.Self.ActionAvailabilityChanged -= h,
+            RefreshButtons);
+        subscriptions.Subscribe<System.Action>(
+            h => battleSession.Opponent.ActionAvailabilityChanged += h,
+            h => battleSession.Opponent.ActionAvailabilityChanged -= h,
+            RefreshButtons);
+        subscriptions.Subscribe<System.Action<float, float, float>>(
+            h => battleSession.Self.Stats.StaminaChanged += h,
+            h => battleSession.Self.Stats.StaminaChanged -= h,
+            OnStaminaChanged);
+        subscriptions.Subscribe<System.Action<float, float>>(
+            h => battleSession.Self.Stats.HealthChanged += h,
+            h => battleSession.Self.Stats.HealthChanged -= h,
+            OnHealthChanged);
+        subscriptions.Subscribe<System.Action<float, float>>(
+            h => battleSession.Opponent.Stats.HealthChanged += h,
+            h => battleSession.Opponent.Stats.HealthChanged -= h,
+            OnHealthChanged);
+        
+        commands[StateType.FingerStrike] = btn_FingerStrike;
+        commands[StateType.Counter] = btn_Counter;
+        commands[StateType.Rest] = btn_Rest;
+        commands[StateType.Taunt] = btn_Taunt;
+        commands[StateType.Technique] = btn_Technique;
+        RefreshButtons();
     }
 
+    /// <summary>ボタンと戦闘イベントの購読を解除する。</summary>
     public void Unbind()
     {
-        btn_FingerStrike.onClick.RemoveAllListeners();
-        btn_Counter.onClick.RemoveAllListeners();
-        btn_Rest.onClick.RemoveAllListeners();
-        btn_Taunt.onClick.RemoveAllListeners();
-        btn_Technique.onClick.RemoveAllListeners();
+        btn_FingerStrike.onClick.RemoveListener(OnFingerStrikeClicked);
+        btn_Counter.onClick.RemoveListener(OnCounterClicked);
+        btn_Rest.onClick.RemoveListener(OnRestClicked);
+        btn_Taunt.onClick.RemoveListener(OnTauntClicked);
+        btn_Technique.onClick.RemoveListener(OnTechniqueClicked);
 
-        if(battleRoot != null)
-            battleRoot.Self.CommandChanged -= OnCommandChanged;
-        battleRoot = null;
+        subscriptions?.Dispose();
+        subscriptions = null;
+        battleSession = null;
     }
 
+    /// <summary>指撃の実行を要求する。</summary>
+    void OnFingerStrikeClicked() => OnCommand(StateType.FingerStrike);
+    /// <summary>Counterの実行を要求する。</summary>
+    void OnCounterClicked() => OnCommand(StateType.Counter);
+    /// <summary>休憩の実行を要求する。</summary>
+    void OnRestClicked() => OnCommand(StateType.Rest);
+    /// <summary>煽りの実行を要求する。</summary>
+    void OnTauntClicked() => OnCommand(StateType.Taunt);
+    /// <summary>技の実行を要求する。</summary>
+    void OnTechniqueClicked() => OnCommand(StateType.Technique);
+
+    /// <summary>状態変更に合わせてボタンの押下可否を更新する。</summary>
+    void OnStateChanged(StateType previous, StateType current)
+        => RefreshButtons();
+
+    /// <summary>スタミナ変更後の押下可否を更新する。</summary>
+    void OnStaminaChanged(float current, float max, float amount) => RefreshButtons();
+    /// <summary>終局を含む体力変更後の押下可否を更新する。</summary>
+    void OnHealthChanged(float current, float max) => RefreshButtons();
+
+    /// <summary>プレイヤーの行動要求を戦闘セッションへ渡す。</summary>
     public void OnCommand(StateType type, bool active = true)
     {
-        if(battleRoot == null) return;
+        if(battleSession == null) return;
 
-        bool accepted = battleRoot.TryRequestCommand(CombatantSide.Self, type, active);
+        bool accepted = battleSession.RequestAction(CombatantSide.Self, type, active);
         if(accepted)
         {
             // 必要なら、「スタミナ不足」「条件未達」などのフィードバックだけ出す[cite: 1]
         }
     }
 
-    public void SetButtonsInteractable(bool interactable) => btnCanvasGroup.interactable = interactable;
+    /// <summary>戦闘セッションの受付条件を各ボタンへ反映する。</summary>
+    void RefreshButtons()
+    {
+        if (battleSession == null) return;
+        // Sessionの共通可否規則を各ボタンへ投影する。CanvasGroupは終局時だけ閉じる。
+        if (btnCanvasGroup != null) btnCanvasGroup.interactable = !battleSession.IsMatchEnded;
+        foreach (var kv in commands)
+            kv.Value.interactable = battleSession.CanRequestAction(CombatantSide.Self, kv.Key);
+    }
 
+    /// <summary>破棄時にイベント購読を解除する。</summary>
     void OnDestroy() => Unbind();
 }
