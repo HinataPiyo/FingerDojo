@@ -119,6 +119,7 @@ namespace FingerDojo.EnemyAI.Core
     public sealed class OpponentDecisionEngine
     {
         readonly DifficultyRules rules; readonly IRandomSource random;
+        readonly List<ActionWeight> normalWeights = new List<ActionWeight>(6);
         float thinkRemaining, threat;
         public float Threat => threat;
         public float ThinkRemaining => thinkRemaining;
@@ -142,13 +143,19 @@ namespace FingerDojo.EnemyAI.Core
         public static List<ActionWeight> GetNormalWeights(DifficultyRules rules, float threat, bool allowFeint = false, float restScale = 1f)
         {
             var result = new List<ActionWeight>();
+            FillNormalWeights(result, rules, threat, allowFeint, restScale);
+            return result;
+        }
+        /// <summary>実行時とEditorで共通の候補を指定リストへ構築する。</summary>
+        static void FillNormalWeights(List<ActionWeight> result, DifficultyRules rules, float threat, bool allowFeint, float restScale)
+        {
+            result.Clear();
             Add(result, OpponentIntent.Attack, rules.AttackWeight + threat);
             Add(result, OpponentIntent.Rest, rules.RestWeight * restScale);
             Add(result, OpponentIntent.Taunt, rules.TauntWeight);
             Add(result, OpponentIntent.Technique, rules.TechniqueWeight);
             if (rules.CounterAsNormalAction) Add(result, OpponentIntent.Counter, rules.NormalCounterWeight);
             if (allowFeint) Add(result, OpponentIntent.Feint, rules.FeintWeight);
-            return result;
         }
         /// <summary>相手の確定済み行動を観測し、危険な状態では次の行動を保留する。</summary>
         public static FeintFollowUp ChooseFeintFollowUp(bool strikeStartup, bool playerBusy,
@@ -206,7 +213,9 @@ namespace FingerDojo.EnemyAI.Core
             if(NeedsRecoveryRest(rules,o.Stamina,o.Recovery)) return OpponentIntent.Rest;
             if(techniqueCycle) return ChooseTechniqueCycle(tauntCount, atMax);
             float restScale = o.Recovery.HasValue ? RecoveryRestScale(rules, o.Recovery.Value) : 1f;
-            var items=GetNormalWeights(rules,threat,!o.PlayerIsAttacking && !o.PlayerIsUsingTechnique && !o.PlayerIsCounter, restScale);
+            // 判断ごとに候補リストを再利用し、Editorの表示も同じ構築規則を使う。
+            FillNormalWeights(normalWeights, rules, threat, !o.PlayerIsAttacking && !o.PlayerIsUsingTechnique && !o.PlayerIsCounter, restScale);
+            var items = normalWeights;
             float total=0; foreach(var item in items) total+=item.Weight;
             if(total<=0f) return OpponentIntent.None;
             float roll=random.Next01()*total;

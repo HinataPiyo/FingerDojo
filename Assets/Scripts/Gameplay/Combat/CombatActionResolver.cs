@@ -157,12 +157,10 @@ public sealed class CombatResolver
         else if (kind == DamageKind.Technique)
         {
             float finalAmount = Math.Max(0f, attacker.Data.Power * attacker.Technique.Multiplier);
-            Debug.Log("Technique damage:" + finalAmount);
             defender.Stats.ApplyDamage(finalAmount, kind);
             // 実際にダメージを適用した段ごとに被弾音を再生する。
             if (finalAmount > 0f && AudioManager.Instance != null) AudioManager.Instance.Hit();
 
-            Debug.Log("Technique hit");
         }
         else
         {
@@ -179,6 +177,5 @@ public sealed class CombatResolver
                 defender.TryTransitionTo(StateType.Hit);
         }
 
-        Debug.Log($"<color=red>{kind}</color>");
     }
 }

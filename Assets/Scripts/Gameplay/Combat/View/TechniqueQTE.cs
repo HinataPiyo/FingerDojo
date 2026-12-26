@@ -50,7 +50,14 @@ public partial class TechniqueQTE : MonoBehaviour
         ClearButtonHandlers();
         shuffle.Clear();
         shuffle.AddRange(buttons);
-        shuffle.Sort((a, b) => Random.Range(-1, 2));        // ボタンをシャッフル
+        // Fisher–Yates法で各配置を等確率にし、比較関数の矛盾を防ぐ。
+        for (int i = shuffle.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            Button selected = shuffle[j];
+            shuffle[j] = shuffle[i];
+            shuffle[i] = selected;
+        }
 
         for (int i = 0; i < shuffle.Count; i++)
         {
@@ -71,11 +78,7 @@ public partial class TechniqueQTE : MonoBehaviour
                 if (sequence.Count == correctSequence.Length)
                 {
                     if (CheckSequence()) TechniqueSucceeded?.Invoke();
-                    else
-                    {
-                        TechniqueFailed?.Invoke();
-                        Debug.Log("Fail");
-                    }
+                    else TechniqueFailed?.Invoke();
                 }
             };
             buttonHandlers[shuffle[i]] = handler;

@@ -187,9 +187,8 @@ public sealed class CombatantContext
         if (CurrentState == StateType.Taunt)
             Technique.IncreaseMultiplierByTaunt(Math.Min(dt, StateMachine.RemainingDuration));
 
-        if (StateMachine.Tick(dt)) return;
-
-        Debug.Log($"CurrentState: {CurrentState}, Side: {Side}");
+        // 毎フレームのログ生成を避け、状態の監視は StateChanged に任せる。
+        StateMachine.Tick(dt);
     }
 
     /// <summary>Impact後の完了通知が失われた場合だけ、指撃の行動ロックを解除する。</summary>
@@ -249,7 +248,8 @@ public sealed class CombatantContext
 
         public event Action<float, float> HealthChanged; // (current, max)
         public event Action<float, bool> DamageTaken; // 実際に受けたダメージ量
-        public event Action<float, float, float> StaminaChanged; // (current, max)
+        /// <summary>現在値、最大値、実際の増減量の絶対値を通知する。</summary>
+        public event Action<float, float, float> StaminaChanged;
 
         /// <summary>体力、スタミナと休憩回復率を初期化する。</summary>
         public CombatantStats(float maxHealth, float maxStamina, float restHealthRatePerSecond, float restStaminaRatePerSecond)
@@ -280,8 +280,10 @@ public sealed class CombatantContext
         /// <summary>スタミナを減らして変更を通知する。</summary>
         public void ApplyDecreaseStamina(float amount)
         {
+            if (amount <= 0f) return;
+            float previous = Stamina;
             Stamina = Math.Max(0f, Stamina - amount);
-            StaminaChanged?.Invoke(Stamina, MaxStamina, amount);
+            if (Stamina != previous) StaminaChanged?.Invoke(Stamina, MaxStamina, previous - Stamina);
         }
 
         /// <summary>
@@ -295,12 +297,14 @@ public sealed class CombatantContext
             float healthRecovered = MaxHealth * RestHealthRatePerSecond * dt;
             float staminaRecovered = MaxStamina * RestStaminaRatePerSecond * dt;
             float previousHealth = Health;
+            float previousStamina = Stamina;
             Health += healthRecovered;
             Stamina += staminaRecovered;
             Health = Math.Min(MaxHealth, Health);
             Stamina = Math.Min(MaxStamina, Stamina);
 
-            StaminaChanged?.Invoke(Stamina, MaxStamina, staminaRecovered);
+            // 上限到達後は通知せず、回復中の通知量も実際に増えた値に限定する。
+            if (Stamina != previousStamina) StaminaChanged?.Invoke(Stamina, MaxStamina, Stamina - previousStamina);
             if (Health != previousHealth) HealthChanged?.Invoke(Health, MaxHealth);
         }
     }
