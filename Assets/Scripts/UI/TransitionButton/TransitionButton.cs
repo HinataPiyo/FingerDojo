@@ -8,7 +8,9 @@ public class TransitionButton : TransitionButtonBase
     
     protected override void OnClick()
     {
-        enablePanel.SetActive(true);
-        disablePanel.SetActive(false);
+        if(enablePanel != null)
+            enablePanel.SetActive(true);
+        if(disablePanel != null)
+            disablePanel.SetActive(false);
     }
 }
