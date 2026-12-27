@@ -166,6 +166,12 @@ public class CombatantView : MonoBehaviour
             h => context.StateChanged += h,
             h => context.StateChanged -= h,
             OnStateChanged);
+
+        // シーン接続時に少数だけ準備し、初回の戦闘演出での生成を減らす。
+        if (effect_Hit != null) EffectPool.Prewarm(effect_Hit, 1);
+        if (effect_Counter != null) EffectPool.Prewarm(effect_Counter, 1);
+        if (effect_Technique != null) EffectPool.Prewarm(effect_Technique, 1);
+        if (effect_Break != null) EffectPool.Prewarm(effect_Break, 1);
     }
 
     /// <summary>指撃状態の変化をAnimatorのFingerStrike Boolへ反映する。</summary>

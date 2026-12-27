@@ -238,6 +238,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SceneLoadingScreen
   progressSlider: {fileID: 538440103}
+  titleGifs:
+  - "HowToPlay/Technique\u30b3\u30de\u30f3\u30c9\u5165\u529b\u65b9\u6cd5.gif"
+  battleAudio: {fileID: 11400000, guid: 976b244d57b95614584580525657d387, type: 2}
 --- !u!1 &136051783
 GameObject:
   m_ObjectHideFlags: 0

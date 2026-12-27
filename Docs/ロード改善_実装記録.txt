@@ -1,0 +1,39 @@
+FingerDojo ロード改善 実装記録
+============================================================
+
+1. 実施範囲
+ロード設計と仕組み.txt の順序に沿って、GIF、短いSE、戦闘表示プールを実装した。Shaderと実戦Animatorの強制準備は、初回負荷の実測が必要なため追加していない。WebGLとUnity Editor上の実再生は未検証である。
+
+2. 起動と遷移
+ProjectSettings/EditorBuildSettings.asset の先頭をLoadSceneに変更した。通常起動でもTitleSceneのGIFを先に展開するためである。LoadSceneを直接開始したときの既定遷移先はTitleSceneのままにした。
+
+SceneLoadingScreenは初期待機1秒後、TitleSceneならGIF、GameSceneなら戦闘用SEを準備する。その後にLoadSceneAsyncで遷移先を読み込む。シーン有効化待ち中に他のUnity非同期処理を待たないため、素材準備を先にした。完了表示0.5秒と暗転後の有効化は維持した。
+
+Sliderは素材準備に0～40%、シーン準備に40～100%を割り当てる。割合は段階表示用であり、残り時間を保証しない。GIF・SEが任意素材として失敗した場合は警告を残して遷移を続ける。シーン読み込み開始失敗時は既存のタイトル復帰処理を使用する。
+
+3. GIF
+Assets/Scripts/Core/GifAssetCache.cs がStreamingAssetsから取得し、UniGifで展開したフレームを所有する。TitleSceneのUniGifImageは設定が一致する場合に共有フレームを借りる。未準備時は従来の取得を使用する。表示側のClearは借用したフレームを破棄しない。タイトル以外の遷移先が読み込まれた後にキャッシュを解放する。
+
+LoadSceneのSceneLoadingScreenにTitle Gifsを設定した。既定のパスはHowToPlay/Techniqueコマンド入力方法.gif。GIFを追加する際はTitle Gifsと表示側のLoad On Start Urlを一致させる。現在の共有対象はPoint、Clamp設定のGIF。別の設定では従来経路を使う。
+
+4. 音声
+AudioListSO.GetPreloadEffectsはSE一覧から重複を除いて列挙する。SceneLoadingScreenはLoad Audio Dataを必要時に要求し、状態を確認する。1クリップの待機上限は10秒で、失敗時は警告を残して続行する。ロード方式によっては呼び出し自体が同期的に時間を消費する。
+
+LoadSceneのBattle Audioに既存のAudioListSOを接続した。BGMは長さとメモリ負荷を考慮し、この処理の対象外とした。AudioManagerの再生経路と音量管理は維持した。専用AudioSourceの音声はSE一覧に含まれている場合のみ対象になる。実際の再生許可はブラウザー側の条件にも依存する。
+
+5. 戦闘表示プール
+CombatPresentationPool.Prewarmは非アクティブな保管先に項目を作る。通常貸出と同じ生成処理を共有し、準備時のShowによる粒子再生を避ける。CombatantViewのBind時にHit、Counter、Technique、Breakを各1個準備する。WorldCanvasControllerはAwakeでDamage、Miss、BreakOut、Counterを各1個準備する。未設定の参照は飛ばす。
+
+所有者のいるGameScene有効化時に生成するため、LoadSceneの破棄で準備物が失われない。現時点では各所有者の初期化中に同期生成する。非表示生成でGPUの初回描画やAnimatorの全処理が済む保証はない。1個は試験開始値で、同時使用時に不足すれば従来どおり追加生成する。
+
+6. 確認結果と残る検証
+Assembly-CSharpのC#コンパイルは警告0、エラー0。新規スクリプトをコンパイル対象に含めて確認した。Unityのシーン読み込み、GIF表示、実音声、WebGLビルドとブラウザーでの動作・性能は未確認。
+
+確認する流れ
+・ビルド起動でLoadSceneからTitleSceneへ進み、説明GIFを開閉する。
+・TitleSceneを直接再生し、キャッシュ未準備でもGIFが表示される。
+・ゲーム開始後の初回Hit、Counter、Technique、BreakOutと各UIを確認する。
+・タイトルとゲームを往復し、GIFの破棄済み参照、表示残り、音声の残留がないか確認する。
+・WebGLで通信失敗時の遷移と音声許可後の再生を確認する。
+
+改善効果は未計測。Profilerでロード時間、最大フレーム時間、メモリ、初回と二回目のInstantiate・音声再生を比較する。効果が確認できた場合に準備数を調整する。ShaderやAnimatorの追加準備は、実測で初回負荷が確認された対象から検討する。

@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 /// <summary>タグで検索できる効果音とBGMを保持する。</summary>
 [CreateAssetMenu(fileName = "AudioListSO", menuName = "AudioListSO")]
@@ -6,6 +7,15 @@ public class AudioListSO : ScriptableObject
 {
     [SerializeField] AudioTag[] se;
     [SerializeField] AudioTag[] bgm;
+
+    /// <summary>戦闘開始前に準備する効果音を列挙する。長いBGMは対象に含めない。</summary>
+    public IEnumerable<AudioClip> GetPreloadEffects()
+    {
+        if (se == null) yield break;
+        var seen = new HashSet<AudioClip>();
+        foreach (var item in se)
+            if (item?.clip != null && seen.Add(item.clip)) yield return item.clip;
+    }
 
     /// <summary>
     /// 設定したタグのSEを返す

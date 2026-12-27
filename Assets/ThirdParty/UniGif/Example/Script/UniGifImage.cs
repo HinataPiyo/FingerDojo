@@ -56,6 +56,8 @@ public class UniGifImage : MonoBehaviour
 
     // Decoded GIF texture list
     private List<UniGif.GifTexture> m_gifTextureList;
+    // キャッシュから借りたフレームは表示側で破棄しない。
+    private bool m_sharedFrames;
     // Delay time
     private float m_delayTime;
     // Texture index
@@ -196,6 +198,22 @@ public class UniGifImage : MonoBehaviour
             Debug.LogWarning("Already loading.");
             yield break;
         }
+
+        // LoadSceneで展開済みなら通信と再展開を省き、同じフレームを再生する。
+        if (m_filterMode == FilterMode.Point && m_wrapMode == TextureWrapMode.Clamp &&
+            GifAssetCache.TryGet(url, out var cached))
+        {
+            Clear();
+            m_gifTextureList = cached.Frames;
+            m_sharedFrames = true;
+            loopCount = cached.LoopCount;
+            width = cached.Width;
+            height = cached.Height;
+            nowState = State.Ready;
+            if (m_imgAspectCtrl != null) m_imgAspectCtrl.FixAspectRatio(width, height);
+            if (autoPlay) Play();
+            yield break;
+        }
         nowState = State.Loading;
 
         string path;
@@ -272,7 +290,12 @@ public class UniGifImage : MonoBehaviour
             m_rawImage.texture = null;
         }
 
-        if (m_gifTextureList != null)
+        if (m_gifTextureList != null && m_sharedFrames)
+        {
+            m_gifTextureList = null;
+            m_sharedFrames = false;
+        }
+        else if (m_gifTextureList != null)
         {
             for (int i = 0; i < m_gifTextureList.Count; i++)
             {
