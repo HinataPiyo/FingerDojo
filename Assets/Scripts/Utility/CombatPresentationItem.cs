@@ -8,6 +8,8 @@ public sealed class CombatPresentationItem : MonoBehaviour
     Animator[] animators;
     ParticleSystem[] particles;
     bool rented;
+    /// <summary>ダメージ表示のある項目で再利用するコンポーネント参照。</summary>
+    public TakeDamageUI DamageUI { get; private set; }
 
     /// <summary>初回生成時に再生対象を取得する。</summary>
     internal void Initialize(CombatPresentationPool pool, GameObject source)
@@ -16,6 +18,7 @@ public sealed class CombatPresentationItem : MonoBehaviour
         prefab = source;
         animators = GetComponentsInChildren<Animator>(true);
         particles = GetComponentsInChildren<ParticleSystem>(true);
+        DamageUI = GetComponent<TakeDamageUI>();
     }
 
     /// <summary>配置を戻してから表示を再生する。</summary>

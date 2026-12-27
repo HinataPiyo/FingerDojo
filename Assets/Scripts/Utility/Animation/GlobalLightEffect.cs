@@ -1,5 +1,4 @@
 using System.Collections;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -80,12 +79,11 @@ public class GlobalLightEffect : SceneSingleton<GlobalLightEffect>
     /// <summary>照明を目標値へ移し、保持後に標準値へ戻す。</summary>
     IEnumerator IntensityEffect(float intensity, float duration, Color color)
     {
-        StartCoroutine(GlobalLight(intensity, color));
+        // 子処理を別起動せず、演出を停止した際に古い補間が残らないようにする。
         yield return GlobalLight(intensity, color);
         
         yield return new WaitForSeconds(duration);
-        StartCoroutine(NormalLight(DefaultNormalLightIntensity, Color.white));
-        yield return GlobalLight(DefaultGlobalLightIntensity, Color.white);
+        yield return RestoreLights();
         currentEffect = null;
     }
 
@@ -103,8 +101,11 @@ public class GlobalLightEffect : SceneSingleton<GlobalLightEffect>
         }, 1f, IntensityFadeInSpeed);
     }
 
-    IEnumerator NormalLight(float intensity, Color color)
+    /// <summary>全照明を一つの補間で標準値へ戻す。</summary>
+    IEnumerator RestoreLights()
     {
+        float startGlobal = globalLight.intensity;
+        Color startGlobalColor = globalLight.color;
         float start_light_1 = light_1.intensity;
         float start_light_2 = light_2.intensity;
         Color startColor_1 = light_1.color;
@@ -113,10 +114,12 @@ public class GlobalLightEffect : SceneSingleton<GlobalLightEffect>
         yield return EffectTween.To(() => progress, t =>
         {
             progress = t;
-            light_1.intensity = Mathf.Lerp(start_light_1, intensity, t);
-            light_2.intensity = Mathf.Lerp(start_light_2, intensity, t);
-            light_1.color = Color.Lerp(startColor_1, color, t);
-            light_2.color = Color.Lerp(startColor_2, color, t);
+            globalLight.intensity = Mathf.Lerp(startGlobal, DefaultGlobalLightIntensity, t);
+            globalLight.color = Color.Lerp(startGlobalColor, Color.white, t);
+            light_1.intensity = Mathf.Lerp(start_light_1, DefaultNormalLightIntensity, t);
+            light_2.intensity = Mathf.Lerp(start_light_2, DefaultNormalLightIntensity, t);
+            light_1.color = Color.Lerp(startColor_1, Color.white, t);
+            light_2.color = Color.Lerp(startColor_2, Color.white, t);
         }, 1f, IntensityFadeOutSpeed);
     }
 }

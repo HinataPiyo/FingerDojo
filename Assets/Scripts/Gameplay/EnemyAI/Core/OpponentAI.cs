@@ -139,6 +139,8 @@ namespace FingerDojo.EnemyAI.Core
         float RollThinkDelay() => RollTime(random, rules.ThinkDelayMin, rules.ThinkDelayMax, rules.ThinkDelay);
         /// <summary>煽りによる攻撃意欲を加算する。</summary>
         public void AddTauntThreat() => threat=Math.Min(EnemyAIConstants.ThreatMax,threat+rules.ThreatFromTaunt);
+        /// <summary>予約中や行動中も試合時間に応じて攻撃意欲を減衰させる。</summary>
+        public void Tick(float deltaTime) => threat = Math.Max(0f, threat - Math.Max(0f, deltaTime) * EnemyAIConstants.ThreatDecayPerSecond);
         /// <summary>実行時の抽選とEditorの割合表示で共通の通常行動候補を作る。</summary>
         public static List<ActionWeight> GetNormalWeights(DifficultyRules rules, float threat, bool allowFeint = false, float restScale = 1f)
         {
@@ -206,7 +208,6 @@ namespace FingerDojo.EnemyAI.Core
         /// <summary>観測状態と難易度に基づいて次の行動を選ぶ。</summary>
         public OpponentIntent Decide(OpponentObservation o, bool techniqueCycle = false, int tauntCount = 0, bool atMax = false)
         {
-            threat=Math.Max(0f,threat-o.DeltaTime*EnemyAIConstants.ThreatDecayPerSecond);
             if(!o.CanAct) return OpponentIntent.None;
             if(o.PlayerIsUsingTechnique) return OpponentIntent.Attack;
             thinkRemaining-=o.DeltaTime; if(thinkRemaining>0f) return OpponentIntent.None; thinkRemaining=RollThinkDelay();

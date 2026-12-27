@@ -17,8 +17,8 @@ public class WorldCanvasController : MonoBehaviour
     public void ShowDamage(Vector2 pos, float amount)
     {
         if (damageUI == null) return;
-        var instance = Pool.Rent(damageUI.gameObject, pos, transform);
-        if (instance != null) instance.GetComponent<TakeDamageUI>().SetDamageUI(amount);
+        var item = Pool.RentItem(damageUI.gameObject, pos, transform);
+        if (item != null && item.DamageUI != null) item.DamageUI.SetDamageUI(amount);
     }
     
     /// <summary>指定位置にミス表示を生成する。</summary>

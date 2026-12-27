@@ -25,6 +25,7 @@ public partial class TechniqueQTE : MonoBehaviour
     static WaitForSeconds NextPatternDelay = new WaitForSeconds(0.3f);
 
     Coroutine showExample;
+    int lastDisplayedTenths = int.MinValue;
 
 
     /// <summary>技ボタンと表示用のCanvasGroupを取得する。</summary>
@@ -140,6 +141,8 @@ public partial class TechniqueQTE : MonoBehaviour
     public void StartTechnique()
     {
         StopTechnique();
+        // 見本テキストから制限時間表示へ確実に切り替える。
+        lastDisplayedTenths = int.MinValue;
         IsShow(true);
         Initialize();
         showExample = StartCoroutine(ShowExample());
@@ -165,7 +168,11 @@ public partial class TechniqueQTE : MonoBehaviour
     /// <param name="max">最大時間</param>
     public void OnControlDurationChanged(float current, float max)
     {
-        durationSlider.RefreshSetSliderUI(current, max);
+        durationSlider.SetImmediateValue(current, max);
+        // 内部の制限時間はそのまま使い、表示する桁が変わったときだけ文字列を作る。
+        int tenths = Mathf.RoundToInt(current * 10f);
+        if (tenths == lastDisplayedTenths) return;
+        lastDisplayedTenths = tenths;
         durationSlider.SetText(current.ToString("F1") + "s");
     }
 

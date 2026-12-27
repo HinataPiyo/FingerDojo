@@ -174,7 +174,8 @@ public sealed class CombatantContext
         if (Stats.Health <= 0f) return;
         UpdateFingerStrikeEventGuard(dt);
         // Rest 状態の経過時間分だけ、CombatantStats の体力とスタミナを回復する。
-        if (CurrentState == StateType.Rest) Stats.ApplyRest(dt);
+        // フレームが長くても休憩の残り時間を超えて回復しない。
+        if (CurrentState == StateType.Rest) Stats.ApplyRest(Math.Min(dt, StateMachine.RemainingDuration));
 
         // 技操作中の更新
         if (Technique.IsControlTechnique && CurrentState == StateType.Technique)
@@ -221,6 +222,7 @@ public sealed class CombatantContext
         // 命中済みなら通常の完了通知を通し、未命中ならダメージを発生させずに中止する。
         // 完了通知は連撃やAIの次行動にも接続されているため、命中済みは完了通知を経由する。
         Debug.LogWarning($"FingerStrike AnimationEvent timeout: {Side}, {FingerStrike.SequenceId}, {FingerStrike.Phase}");
+        FingerStrike.NotifyEventTimeout();
         if (FingerStrike.Phase == FingerStrikePhase.ImpactCommitted)
             FingerStrike.CompleteSequence(FingerStrike.SequenceId);
         else

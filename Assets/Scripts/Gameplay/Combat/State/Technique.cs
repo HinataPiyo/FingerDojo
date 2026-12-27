@@ -147,7 +147,8 @@ namespace CombatState
         /// <param name="dt">煽りが継続した時間（秒）。</param>
         public void IncreaseMultiplierByTaunt(float dt)
         {
-            if (dt <= 0f) return;
+            // 上限到達後は値が変わらないため、UIへの通知も停止する。
+            if (dt <= 0f || Multiplier >= maxMultiplier || increaseRatePerSecond <= 0f) return;
             Multiplier += increaseRatePerSecond * dt;
             if (Multiplier > maxMultiplier) Multiplier = maxMultiplier;
             TechniqueMultiplierChanged?.Invoke(Multiplier, minMultiplier, maxMultiplier);

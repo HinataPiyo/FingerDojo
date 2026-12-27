@@ -72,6 +72,24 @@ public class SliderController : MonoBehaviour
         }
     }
 
+    /// <summary>追従演出を使わず、値と範囲が変わった部分だけを反映する。</summary>
+    public void SetImmediateValue(float now, float max, float min = 0)
+    {
+        if (cor != null)
+        {
+            StopCoroutine(cor);
+            cor = null;
+        }
+        lastValue = now;
+        if (frontSlider.minValue != min) frontSlider.minValue = min;
+        if (frontSlider.maxValue != max) frontSlider.maxValue = max;
+        if (frontSlider.value != now) frontSlider.value = now;
+        if (beforSlider == null) return;
+        if (beforSlider.minValue != min) beforSlider.minValue = min;
+        if (beforSlider.maxValue != max) beforSlider.maxValue = max;
+        if (beforSlider.value != frontSlider.value) beforSlider.value = frontSlider.value;
+    }
+
     /// <summary>減少時だけ追従演出を開始し、回復時は前面の値を直接更新する。</summary>
     public void SetAnimatedValue(float now, float max)
     {

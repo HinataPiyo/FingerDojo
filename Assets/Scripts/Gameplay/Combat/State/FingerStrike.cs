@@ -17,6 +17,11 @@ namespace CombatState
         public event System.Action<int> ImpactRequested;
         public event System.Action SequenceCompleted;
         public event System.Action<bool> OnFingerStrike;
+        /// <summary>監視時間を超えたとき、表示側のAnimator診断を要求する。</summary>
+        public event System.Action<int, FingerStrikePhase> EventTimedOut;
+
+        /// <summary>キャンセル前の攻撃番号と段階を診断側へ通知する。</summary>
+        public void NotifyEventTimeout() => EventTimedOut?.Invoke(sequenceId, phase);
 
         /// <summary>指撃の基本威力を保持する。</summary>
         public FingerStrike(int power) => this.power = power;

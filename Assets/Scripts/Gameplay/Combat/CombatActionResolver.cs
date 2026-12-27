@@ -22,13 +22,24 @@ public partial class CombatActionResolver
     [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
     static WaitForSeconds TechniqueNextDamageDelay = new(0.05f);
 
-    /// <summary>Technique成功演出を終えてから初撃を解決する。Counter成立は初撃時のCounter状態で判定する。</summary>
+    /// <summary>成功演出と連撃を完了してから行動ロックを解除する。Counterは初撃時に判定する。</summary>
     public IEnumerator OnTechniqueSuccessSequence(CombatantContext attacker, CombatantContext defender)
     {
         float successAnimation = CombatantData.ActiveTime.TechniqueSuccess;
 
         if (successAnimation > 0f) yield return new WaitForSeconds(successAnimation);
-        yield return OnTechniqueHit(attacker, defender);
+        // 待機中にBreak等で状態が変わった場合は、古い技の初撃を発生させない。
+        if (attacker.CurrentState == StateType.TechniqueSuccess)
+            yield return OnTechniqueHit(attacker, defender);
+        else
+        {
+            attacker.Technique.ResetMultiplierByTaunt();
+            attacker.Technique.CompleteAttackSequence();
+        }
+
+        // 連撃完了時も、BreakOutなど別の状態へ移っていれば上書きしない。
+        if (attacker.Stats.Health > 0f && attacker.CurrentState == StateType.TechniqueSuccess)
+            attacker.TryTransitionTo(StateType.None);
     }
 
     /// <summary>指撃の命中時にカウンターを判定し、結果に応じたダメージを処理する。</summary>
@@ -59,7 +70,7 @@ public partial class CombatActionResolver
         resolver.ApplyDamage();
     }
 
-    /// <summary>技の連撃を0.1秒間隔で適用し、最後にブレイク判定を行う。</summary>
+    /// <summary>技の連撃を0.05秒間隔で適用し、初撃だけCounterを判定する。</summary>
     public IEnumerator OnTechniqueHit(CombatantContext attacker, CombatantContext defender)
     {
         int count = attacker.Data.TechniqueCount;
@@ -67,7 +78,8 @@ public partial class CombatActionResolver
 
         for (int i = 0; i < count; i++)
         {
-            if (attacker.Stats.Health <= 0f || defender.Stats.Health <= 0f) break;
+            if (attacker.Stats.Health <= 0f || defender.Stats.Health <= 0f
+                || attacker.CurrentState != StateType.TechniqueSuccess) break;
 
             // 最初の一撃だけカウンター判定する
             if (i == 0 && defender.CurrentState == StateType.Counter)
@@ -80,10 +92,10 @@ public partial class CombatActionResolver
                 for (int counterHit = 0; counterHit < 5; counterHit++)
                 {
                     if (attacker.Stats.Health <= 0f || defender.Stats.Health <= 0f) break;
-                    // BreakOutの揺れを反撃各段の小さな揺れで上書きしない。
-                    if (!broke)
+                    // 強い演出は初段だけ再生し、BreakOutの演出も上書きしない。
+                    if (!broke && counterHit == 0)
                     {
-                        CombatEffects.Play(CombatEffectCue.TakeDamage, counterHit == 0);
+                        CombatEffects.Play(CombatEffectCue.TakeDamage);
                     }
                     attacker.Stats.ApplyDamage(TechniqueCounterRetaliationDamage, DamageKind.CounterTechnique);
                     if (AudioManager.Instance != null) AudioManager.Instance.Hit();
@@ -98,7 +110,8 @@ public partial class CombatActionResolver
             // 技の初撃が命中した瞬間に衝撃音を一度再生する。
             // 各段の被ダメージ音はダメージ適用側で再生する。
             if (i == 0 && AudioManager.Instance != null) AudioManager.Instance.Technique_Impacted();
-            CombatEffects.Play(CombatEffectCue.Technique, i == 0);
+            // 各段のダメージと音は維持し、画面演出の再起動は初段に限定する。
+            if (i == 0) CombatEffects.Play(CombatEffectCue.Technique);
             resolver.ApplyDamage();
             if (i + 1 < count) yield return TechniqueNextDamageDelay;
         }

@@ -13,6 +13,7 @@ public class TakeDamageUI : MonoBehaviour
     /// </summary>
     public void SetDamageUI(float damage)
     {
-        damage_Text.text = damage.ToString("F0");
+        // 整数表示に丸めてからTMPへ渡し、一時文字列を生成しない。
+        damage_Text.SetText("{0:0}", Mathf.RoundToInt(damage));
     }
 }

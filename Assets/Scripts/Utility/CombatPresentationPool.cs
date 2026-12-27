@@ -22,6 +22,10 @@ public sealed class CombatPresentationPool : IDisposable
 
     /// <summary>指定位置に表示物を貸し出し、アニメーションと粒子を再開する。</summary>
     public GameObject Rent(GameObject prefab, Vector3 position, Transform parent = null)
+        => RentItem(prefab, position, parent)?.gameObject;
+
+    /// <summary>貸出項目を返し、呼び出し側が初期化済みの表示参照を利用できるようにする。</summary>
+    public CombatPresentationItem RentItem(GameObject prefab, Vector3 position, Transform parent = null)
     {
         if (disposed || prefab == null) return null;
         if (!available.TryGetValue(prefab, out var items))
@@ -39,7 +43,7 @@ public sealed class CombatPresentationPool : IDisposable
             all.Add(item);
         }
         item.Show(parent, position, prefab.transform.localScale);
-        return item.gameObject;
+        return item;
     }
 
     /// <summary>貸出中の表示物を保管先へ戻し、上限を超えた分を破棄する。</summary>
