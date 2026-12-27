@@ -77,6 +77,7 @@ public partial class GameManager : SceneSingleton<GameManager>
         if (IsPaused) RestorePause();
         isGameEnd = true;
         State = GameState.GameClear;
+        DifficultyProgress.RecordWin(FingerDojo.EnemyAI.Data.EnemyDifficultySelection.Selected);
         ShowResult(ResultWin, ResultLose);
     }
 
