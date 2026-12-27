@@ -171,12 +171,20 @@ public sealed class FingerStrikeQTE : MonoBehaviour
         slider.value = position;
     }
 
-    /// <summary>QTE表示を終了して非表示にする。</summary>
-    void Finish()
+    /// <summary>結果表示を含む指撃QTEを終了し、独立した停止ボタンも隠す。</summary>
+    public void CancelQTE()
     {
-        // 結果表示時間が終わった後にだけ UI を閉じる。
+        // 終局時は結果表示時間を待てないため、状態と表示を同時に解除する。
         state = QTEState.Hidden;
+        resultElapsed = 0f;
+        HideResultTexts();
         stopButton.gameObject.SetActive(false);
         gameObject.SetActive(false);
+    }
+
+    /// <summary>通常の結果表示が終わったらQTEを閉じる。</summary>
+    void Finish()
+    {
+        CancelQTE();
     }
 }
