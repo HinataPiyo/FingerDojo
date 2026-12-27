@@ -117,6 +117,7 @@ public class PlayerCommandInput : MonoBehaviour
     /// <summary>プレイヤーの行動要求を戦闘セッションへ渡す。</summary>
     public void OnCommand(StateType type, bool active = true)
     {
+        if (GameManager.Instance != null && GameManager.Instance.IsPaused) return;
         if(battleSession == null) return;
 
         battleSession.RequestAction(CombatantSide.Self, type, active);

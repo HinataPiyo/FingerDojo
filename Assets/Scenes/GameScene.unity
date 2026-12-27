@@ -2337,6 +2337,7 @@ GameObject:
   - component: {fileID: 523792568}
   - component: {fileID: 523792570}
   - component: {fileID: 523792569}
+  - component: {fileID: 523792571}
   m_Layer: 5
   m_Name: GoToHomePanel
   m_TagString: Untagged
@@ -2344,6 +2345,18 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 0
+--- !u!114 &523792571
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 523792567}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73cd40e820634036bd84eec7a64dc2ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PauseMenu
 --- !u!224 &523792568
 RectTransform:
   m_ObjectHideFlags: 0

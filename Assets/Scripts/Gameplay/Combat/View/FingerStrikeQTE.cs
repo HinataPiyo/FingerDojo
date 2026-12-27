@@ -96,6 +96,7 @@ public sealed class FingerStrikeQTE : MonoBehaviour
     /// <summary>バーを停止して評価を確定し、結果を通知する。</summary>
     void Stop()
     {
+        if (GameManager.Instance != null && GameManager.Instance.IsPaused) return;
         // 連続クリックや結果表示中の再判定を受け付けない。
         if (state != QTEState.Running) return;
 

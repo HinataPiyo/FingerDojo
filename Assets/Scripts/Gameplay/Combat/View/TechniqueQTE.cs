@@ -69,6 +69,7 @@ public partial class TechniqueQTE : MonoBehaviour
 
             UnityAction handler = () =>
             {
+                if (GameManager.Instance != null && GameManager.Instance.IsPaused) return;
                 shuffle[index].image.color = Color.white;
                 sequence.Add(index);    // ボタン押下で追加
                 MotionButtonClicked?.Invoke(index);

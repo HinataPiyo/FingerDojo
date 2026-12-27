@@ -276,6 +276,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// <summary>毎フレーム、試合セッションの状態更新を行う。</summary>
     void Update()
     {
+        // Update自体はtimeScaleが0でも呼ばれるため、戦闘とAIの更新を止める。
+        if (GameManager.Instance != null && GameManager.Instance.IsPaused) return;
         battleSession.Tick(Time.deltaTime);
         opponentActions?.Tick(Time.deltaTime);
     }
