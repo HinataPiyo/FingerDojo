@@ -12,7 +12,8 @@ public class GlobalLightEffect : SceneSingleton<GlobalLightEffect>
 
     const float DefaultNormalLightIntensity = 2f;
     const float DefaultGlobalLightIntensity = 1f;
-    const float IntensitySpeed = 0.05f;
+    const float IntensityFadeInSpeed = 0.05f;
+    const float IntensityFadeOutSpeed = 0.2f;
 
     /// <summary>行動状態に対応する照明色と強度を保持する。</summary>
     [System.Serializable]
@@ -99,7 +100,7 @@ public class GlobalLightEffect : SceneSingleton<GlobalLightEffect>
             progress = t;
             globalLight.intensity = Mathf.Lerp(start, intensity, t);
             globalLight.color = Color.Lerp(startColor, color, t);
-        }, 1f, IntensitySpeed);
+        }, 1f, IntensityFadeInSpeed);
     }
 
     IEnumerator NormalLight(float intensity, Color color)
@@ -116,6 +117,6 @@ public class GlobalLightEffect : SceneSingleton<GlobalLightEffect>
             light_2.intensity = Mathf.Lerp(start_light_2, intensity, t);
             light_1.color = Color.Lerp(startColor_1, color, t);
             light_2.color = Color.Lerp(startColor_2, color, t);
-        }, 1f, IntensitySpeed);
+        }, 1f, IntensityFadeOutSpeed);
     }
 }
