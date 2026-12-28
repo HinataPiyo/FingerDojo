@@ -3456,6 +3456,7 @@ MonoBehaviour:
   source_Rest: {fileID: 744417047}
   source_Taunt: {fileID: 744417048}
   audioList: {fileID: 11400000, guid: 976b244d57b95614584580525657d387, type: 2}
+  bgmTag: game
 --- !u!4 &744417044
 Transform:
   m_ObjectHideFlags: 0
@@ -3579,8 +3580,8 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 6751280688825331360, guid: c7d51d6bcfb6a9748a4e394bb2c4f512, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 49fd2b80784bae947b81493069d41db8, type: 3}
-  m_PlayOnAwake: 1
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
   m_Volume: 0.5
   m_Pitch: 1
   Loop: 1

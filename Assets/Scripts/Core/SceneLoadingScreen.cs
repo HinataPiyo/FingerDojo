@@ -15,7 +15,7 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
 
     [SerializeField] Slider progressSlider;
     [Header("遷移先の事前準備")]
-    [SerializeField] string[] titleGifs = { "HowToPlay/Techniqueコマンド入力方法.gif" };
+    [SerializeField] string[] titleGifs = { "HowToPlay/Technique_Command_Input.gif" };
     [SerializeField] AudioListSO battleAudio;
 
     static string destination;
@@ -113,6 +113,12 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
                 SetProgress(0.4f * (i + 1) / clips.Count);
             }
         }
+        // BGMは長い音声のため、遷移先の1曲だけを準備する。
+        if (battleAudio != null)
+        {
+            string bgmTag = destination == DefaultScene ? BgmTags.Home : destination == "GameScene" ? BgmTags.Game : null;
+            if (bgmTag != null) yield return PrepareAudio(battleAudio.GetBGM(bgmTag));
+        }
         SetProgress(0.4f);
         AsyncOperation operation = TryLoad(destination);
         if (operation == null && destination != DefaultScene &&
@@ -142,7 +148,7 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
         operation.allowSceneActivation = true;
     }
 
-    /// <summary>短い効果音のデータを準備し、失敗や時間超過でも遷移を止めない。</summary>
+    /// <summary>音声データを準備し、失敗や時間超過でも遷移を止めない。</summary>
     static IEnumerator PrepareAudio(AudioClip clip)
     {
         if (clip == null || clip.loadState == AudioDataLoadState.Loaded) yield break;

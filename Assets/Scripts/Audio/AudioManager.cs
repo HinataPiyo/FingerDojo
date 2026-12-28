@@ -1,4 +1,14 @@
 using UnityEngine;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using UnityEngine.InputSystem;
+#endif
+
+/// <summary>シーン用BGMを一覧と再生側で共有する識別名。</summary>
+public static class BgmTags
+{
+    public const string Home = "home";
+    public const string Game = "game";
+}
 
 /// <summary>効果音とBGMの再生を管理する。</summary>
 public class AudioManager : SceneSingleton<AudioManager>
@@ -9,6 +19,11 @@ public class AudioManager : SceneSingleton<AudioManager>
     [SerializeField] AudioSource source_Taunt;
 
     [SerializeField] AudioListSO audioList;
+    [SerializeField] string bgmTag;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    bool checkedFirstInput;
+#endif
 
     /// <summary>各シーンの再生開始時に保存済みの音量をMixerへ復元する。</summary>
     void Start()
@@ -16,7 +31,22 @@ public class AudioManager : SceneSingleton<AudioManager>
         var group = source_SE != null ? source_SE.outputAudioMixerGroup : null;
         if (group == null && source_BGM != null) group = source_BGM.outputAudioMixerGroup;
         if (group != null) AudioVolumeSettings.Restore(group.audioMixer);
+        if (!string.IsNullOrEmpty(bgmTag)) PlayBGM(bgmTag);
     }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    /// <summary>ブラウザーの初回入力後に、開始できていないBGMの再生を再試行する。</summary>
+    void Update()
+    {
+        if (checkedFirstInput || string.IsNullOrEmpty(bgmTag)) return;
+        bool pressed = (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            || (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
+            || (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame);
+        if (!pressed) return;
+        checkedFirstInput = true;
+        if (source_BGM != null && !source_BGM.isPlaying) PlayBGM(bgmTag);
+    }
+#endif
 
     /// <summary>休憩中はオーラ1をループ再生し、休憩終了時に停止する。</summary>
     public void SetRestRest(bool active)
@@ -61,9 +91,10 @@ public class AudioManager : SceneSingleton<AudioManager>
     /// <summary>
     /// BGM再生
     /// </summary>
-    /// <param name="tag">効果音のタグ</param>
+    /// <param name="tag">BGMのタグ</param>
     public void PlayBGM(string tag)
     {
+        if (source_BGM == null || audioList == null) return;
         AudioClip clip = audioList.GetBGM(tag);
         if (clip == null)
         {
@@ -71,7 +102,12 @@ public class AudioManager : SceneSingleton<AudioManager>
             return;
         }
 
-        source_BGM.PlayOneShot(audioList.GetBGM(tag));
+        // 同じ曲の再要求では先頭へ戻さず、曲が変わるときだけ切り替える。
+        if (source_BGM.clip == clip && source_BGM.isPlaying) return;
+        source_BGM.Stop();
+        source_BGM.clip = clip;
+        source_BGM.loop = true;
+        source_BGM.Play();
     }
 
     /// <summary>Counterの開始音を再生する。</summary>

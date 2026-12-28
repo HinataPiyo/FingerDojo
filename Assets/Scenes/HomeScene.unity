@@ -2331,6 +2331,7 @@ MonoBehaviour:
   source_Rest: {fileID: 0}
   source_Taunt: {fileID: 0}
   audioList: {fileID: 11400000, guid: 976b244d57b95614584580525657d387, type: 2}
+  bgmTag: home
 --- !u!82 &1146944752
 AudioSource:
   m_ObjectHideFlags: 0
@@ -2439,8 +2440,8 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 6751280688825331360, guid: c7d51d6bcfb6a9748a4e394bb2c4f512, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: ce27a8a8510c86044a30a8881b579f29, type: 3}
-  m_PlayOnAwake: 1
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
   m_Volume: 0.5
   m_Pitch: 1
   Loop: 1
@@ -3088,7 +3089,7 @@ MonoBehaviour:
   m_filterMode: 0
   m_wrapMode: 1
   m_loadOnStart: 1
-  m_loadOnStartUrl: "HowToPlay/Technique\u30B3\u30DE\u30F3\u30C9\u5165\u529B\u65B9\u6CD5.gif"
+  m_loadOnStartUrl: "HowToPlay/Technique_Command_Input.gif"
   m_rotateOnLoading: 0
   m_outputDebugLog: 0
 --- !u!1 &1348347532

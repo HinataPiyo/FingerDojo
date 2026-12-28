@@ -37,9 +37,10 @@ public class AudioListSO : ScriptableObject
     /// </summary>
     public AudioClip GetBGM(string tag)
     {
+        if (bgm == null) return null;
         for (int i = 0; i < bgm.Length; i++)
         {
-            if (bgm[i].tag == tag)
+            if (bgm[i] != null && bgm[i].tag == tag)
             {
                 return bgm[i].clip;
             }
