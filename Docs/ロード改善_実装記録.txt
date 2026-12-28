@@ -14,7 +14,7 @@ Sliderは素材準備に0～40%、シーン準備に40～100%を割り当てる�
 3. GIF
 Assets/Scripts/Core/GifAssetCache.cs がStreamingAssetsから取得し、UniGifで展開したフレームを所有する。TitleSceneのUniGifImageは設定が一致する場合に共有フレームを借りる。未準備時は従来の取得を使用する。表示側のClearは借用したフレームを破棄しない。タイトル以外の遷移先が読み込まれた後にキャッシュを解放する。
 
-LoadSceneのSceneLoadingScreenにTitle Gifsを設定した。既定のパスはHowToPlay/Techniqueコマンド入力方法.gif。GIFを追加する際はTitle Gifsと表示側のLoad On Start Urlを一致させる。現在の共有対象はPoint、Clamp設定のGIF。別の設定では従来経路を使う。
+LoadSceneのSceneLoadingScreenにTitle Gifsを設定した。既定のパスはHowToPlay/Technique_Command_Input.gif。GIFを追加する際はTitle Gifsと表示側のLoad On Start Urlを一致させる。現在の共有対象はPoint、Clamp設定のGIF。別の設定では従来経路を使う。
 
 4. 音声
 AudioListSO.GetPreloadEffectsはSE一覧から重複を除いて列挙する。SceneLoadingScreenはLoad Audio Dataを必要時に要求し、状態を確認する。1クリップの待機上限は10秒で、失敗時は警告を残して続行する。ロード方式によっては呼び出し自体が同期的に時間を消費する。

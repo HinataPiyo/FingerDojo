@@ -39,7 +39,7 @@ Build Settingsの先頭はTitleScene。通常起動では最初のTitleSceneに�
 
 3.2 GIF
 Assets/ThirdParty/UniGif/Example/Script/UniGifImage.cs
-TitleSceneのUniGifImageはLoad On Startが有効で、HowToPlay/Techniqueコマンド入力方法.gifを指定している。StartからSetGifFromUrlを呼び、UnityWebRequestで取得し、UniGif.GetTextureListCoroutineでTexture2Dの一覧へ展開する。再生はRawImage.textureの差し替えで進む。ClearとOnDestroyは保持しているTexture2Dを破棄する。
+TitleSceneのUniGifImageはLoad On Startが有効で、HowToPlay/Technique_Command_Input.gifを指定している。StartからSetGifFromUrlを呼び、UnityWebRequestで取得し、UniGif.GetTextureListCoroutineでTexture2Dの一覧へ展開する。再生はRawImage.textureの差し替えで進む。ClearとOnDestroyは保持しているTexture2Dを破棄する。
 
 元GIFはAssets/StreamingAssets/HowToPlayに配置され、約2.2 MB。展開後は各フレームの画像と作業用データも必要になる。画像が表示されない場合はパス、通信結果、RawImage、Aspect Controllerの参照を確認する。事前ロードは誤ったパスを修正する機能ではない。
 
@@ -166,7 +166,7 @@ WebGLではキャッシュあり・なし、通信条件、ブラウザーの音
 付録A　FingerDojoでの具体的な使用例
 ------------------------------------------------------------
 A.1 タイトルの操作説明
-現在はTitleSceneのUniGifImageにLoad On Startと相対パスを設定している。対象はHowToPlay/Techniqueコマンド入力方法.gif。StreamingAssets直下を基準にしたパスで、Assets/StreamingAssetsは付けない。
+現在はTitleSceneのUniGifImageにLoad On Startと相対パスを設定している。対象はHowToPlay/Technique_Command_Input.gif。StreamingAssets直下を基準にしたパスで、Assets/StreamingAssetsは付けない。
 
 設計導入後の例では、TitleScene用設定にこのパスを登録する。LoadSceneが取得・展開を完了したらTitleSceneを有効化する。説明を開くと表示側は展開済みフレームを借りる。説明を閉じてもタイトル中は再利用し、GameSceneへ移る際に利用者がいなければ解放する。既存のLoad On Startは二重取得の原因になるため、キャッシュ対応表示へ切り替える際に無効化する。
 
