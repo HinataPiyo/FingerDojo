@@ -1,5 +1,5 @@
 /// <summary>戦闘イベントに対応する演出の種類を表す。</summary>
-public enum CombatEffectCue { FingerStrike, Counter, TakeDamage, Technique, BreakOut }
+public enum CombatEffectCue { FingerStrike, Counter, TakeDamage, Technique, BreakOut, TechniqueCounter }
 
 /// <summary>戦闘演出を各コンポーネントへ通知する。</summary>
 public static class CombatEffects
@@ -21,6 +21,14 @@ public static class CombatEffects
                 break;
             case CombatEffectCue.Counter:
                 CameraShake.Instance.ShakeCounter();
+                CameraZoom.Instance.Counter();
+                GlobalLightEffect.Instance.Counter();
+                GlobalVolumeEffect.Instance.Counter();
+                if (slowTime) TimeStop.Instance.Counter();
+                break;
+            case CombatEffectCue.TechniqueCounter:
+                // 技への反撃は専用の入口から通知し、通常Counterと独立して調整できるようにする。
+                CameraShake.Instance.ShakeTechniqueCounter();
                 CameraZoom.Instance.Counter();
                 GlobalLightEffect.Instance.Counter();
                 GlobalVolumeEffect.Instance.Counter();

@@ -1133,8 +1133,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 533.60016, y: -607.00006}
-  m_SizeDelta: {x: 256.3432, y: 181}
+  m_AnchoredPosition: {x: 447, y: -585}
+  m_SizeDelta: {x: 554.57, y: 232.2918}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &529901801
 MonoBehaviour:
@@ -1156,7 +1156,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u306E\u767A\u52D5"
+  m_text: "\u3000\u3067\u306F\u898B\u672C\u901A\u308A\u306B\u624B\u3092\u5909\u3048\u308B"
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: b7a85619200042b4ea515090c4edff71, type: 2}
   m_sharedMaterial: {fileID: -5694782674145160968, guid: b7a85619200042b4ea515090c4edff71, type: 2}
@@ -1190,13 +1190,13 @@ MonoBehaviour:
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 0
-  m_HorizontalAlignment: 2
+  m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: -40
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -2192,7 +2192,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 352, y: -585}
+  m_AnchoredPosition: {x: 184, y: -520}
   m_SizeDelta: {x: 118.9529, y: 181}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1048852625
