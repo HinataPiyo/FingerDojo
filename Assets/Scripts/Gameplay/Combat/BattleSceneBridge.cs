@@ -195,7 +195,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// <param name="active">指撃開始なら true、終了通知なら false。</param>
     void OnFingerStrikeRequested(bool active)
     {
-        if (active) qte_FingerStrike.StartQTE();
+        // 終局後の遅延通知から入力UIが再表示されることを防ぐ。
+        if (active && !battleSession.IsMatchEnded) qte_FingerStrike.StartQTE();
     }
 
     /// <summary>指撃QTEの判定確定を受け、演出をImpactへ進める。</summary>
@@ -261,7 +262,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
         battleSession.Self.FingerStrike.Cancel();
         battleSession.Opponent.FingerStrike.Cancel();
         qte_Technique?.StopTechnique();
-        if (qte_FingerStrike != null) qte_FingerStrike.gameObject.SetActive(false);
+        // 停止ボタンはQTE本体と別のGameObjectなので、表示管理側からまとめて閉じる。
+        qte_FingerStrike?.CancelQTE();
 
         if (GameManager.Instance == null)
         {
@@ -276,6 +278,8 @@ public sealed class BattleSceneBridge : MonoBehaviour
     /// <summary>毎フレーム、試合セッションの状態更新を行う。</summary>
     void Update()
     {
+        // Update自体はtimeScaleが0でも呼ばれるため、戦闘とAIの更新を止める。
+        if (GameManager.Instance != null && GameManager.Instance.IsPaused) return;
         battleSession.Tick(Time.deltaTime);
         opponentActions?.Tick(Time.deltaTime);
     }

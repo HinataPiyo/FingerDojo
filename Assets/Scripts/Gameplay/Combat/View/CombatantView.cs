@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
+using CombatState;
 
 /// <summary>戦闘モデルの変化をアニメーションとUIへ反映する。</summary>
 public class CombatantView : MonoBehaviour
@@ -45,6 +46,7 @@ public class CombatantView : MonoBehaviour
     FingerStrikeImpactRelay fingerStrikeImpactRelay;
     EventSubscriptionScope subscriptions;
     CombatPresentationPool effectPool;
+    int lastTechniqueTextValue = int.MinValue;
 
     /// <summary>一時エフェクトの所有プールを必要時に作成する。</summary>
     CombatPresentationPool EffectPool => effectPool ??= new CombatPresentationPool(transform);
@@ -77,6 +79,10 @@ public class CombatantView : MonoBehaviour
             h => context.FingerStrike.ImpactRequested += h,
             h => context.FingerStrike.ImpactRequested -= h,
             OnFingerStrikeImpactRequested);
+        subscriptions.Subscribe<System.Action<int, FingerStrikePhase>>(
+            h => context.FingerStrike.EventTimedOut += h,
+            h => context.FingerStrike.EventTimedOut -= h,
+            OnFingerStrikeTimeout);
 
         // Break animation
         subscriptions.Subscribe<System.Action<bool>>(
@@ -160,10 +166,32 @@ public class CombatantView : MonoBehaviour
             h => context.StateChanged += h,
             h => context.StateChanged -= h,
             OnStateChanged);
+
+        // シーン接続時に少数だけ準備し、初回の戦闘演出での生成を減らす。
+        if (effect_Hit != null) EffectPool.Prewarm(effect_Hit, 1);
+        if (effect_Counter != null) EffectPool.Prewarm(effect_Counter, 1);
+        if (effect_Technique != null) EffectPool.Prewarm(effect_Technique, 1);
+        if (effect_Break != null) EffectPool.Prewarm(effect_Break, 1);
     }
 
     /// <summary>指撃状態の変化をAnimatorのFingerStrike Boolへ反映する。</summary>
-    void OnFingerStrikeChanged(bool active) => anim.SetBool("FingerStrike", active);
+    void OnFingerStrikeChanged(bool active)
+    {
+        // 新しい攻撃に前回の未消費Triggerを持ち越さない。
+        if (active) anim.ResetTrigger("FingerStrikeImpact");
+        anim.SetBool("FingerStrike", active);
+    }
+
+    /// <summary>通知欠落時に現在と遷移先のAnimator状態を記録する。</summary>
+    void OnFingerStrikeTimeout(int sequenceId, FingerStrikePhase phase)
+    {
+        var current = anim.GetCurrentAnimatorStateInfo(0);
+        bool transitioning = anim.IsInTransition(0);
+        int next = transitioning ? anim.GetNextAnimatorStateInfo(0).fullPathHash : 0;
+        Debug.LogWarning($"FingerStrike Animator: {context?.Side}, {sequenceId}, {phase}, " +
+            $"current={current.fullPathHash}, normalized={current.normalizedTime:F2}, " +
+            $"transition={transitioning}, next={next}, standby={anim.GetBool("FingerStrike")}", this);
+    }
     /// <summary>指撃の番号を中継し、Impactアニメーションを開始する。</summary>
     void OnFingerStrikeImpactRequested(int sequenceId)
     {
@@ -276,7 +304,11 @@ public class CombatantView : MonoBehaviour
     /// <summary>技倍率の範囲、現在値、表示テキストを更新する。</summary>
     void OnTechniqueMultiplierChanged(float val, float min, float max)
     {
-        techniqueSlider.RefreshSetSliderUI(val, max, min);
+        techniqueSlider.SetImmediateValue(val, max, min);
+        // 表示上の小数第2位が変わったときだけ文字列を作成する。
+        int displayed = Mathf.RoundToInt(val * 100f);
+        if (displayed == lastTechniqueTextValue) return;
+        lastTechniqueTextValue = displayed;
         techniqueSlider.SetText("x" + val.ToString("F2"));
     }
 
@@ -286,6 +318,8 @@ public class CombatantView : MonoBehaviour
     void OnStateChanged(StateType previous, StateType current)
     {
         if (previous != StateType.FingerStrike) return;
+        // 攻撃終了・中断後に未消費のImpact要求が再生されないようにする。
+        if (current != StateType.FingerStrike) anim.ResetTrigger("FingerStrikeImpact");
         // Counter等の専用中断で攻撃からHitへ移った場合は、通常の被弾演出を再生する。
         if (previous == StateType.FingerStrike && current == StateType.Hit)
         {
@@ -297,6 +331,7 @@ public class CombatantView : MonoBehaviour
     /// <summary>表示のイベント購読と戦闘モデルへの参照を解除する。</summary>
     public void Unbind()
     {
+        lastTechniqueTextValue = int.MinValue;
         effectPool?.Dispose();
         effectPool = null;
         subscriptions?.Dispose();

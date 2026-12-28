@@ -22,6 +22,10 @@ public sealed class CombatPresentationPool : IDisposable
 
     /// <summary>指定位置に表示物を貸し出し、アニメーションと粒子を再開する。</summary>
     public GameObject Rent(GameObject prefab, Vector3 position, Transform parent = null)
+        => RentItem(prefab, position, parent)?.gameObject;
+
+    /// <summary>貸出項目を返し、呼び出し側が初期化済みの表示参照を利用できるようにする。</summary>
+    public CombatPresentationItem RentItem(GameObject prefab, Vector3 position, Transform parent = null)
     {
         if (disposed || prefab == null) return null;
         if (!available.TryGetValue(prefab, out var items))
@@ -30,16 +34,31 @@ public sealed class CombatPresentationPool : IDisposable
         CombatPresentationItem item = null;
         while (items.Count > 0 && item == null) item = items.Pop();
         if (item == null)
-        {
-            // 保管先が非アクティブな間に所有情報を設定し、初回のOnEnableにも間に合わせる。
-            var instance = UnityEngine.Object.Instantiate(prefab, storage, false);
-            instance.SetActive(false);
-            item = instance.AddComponent<CombatPresentationItem>();
-            item.Initialize(this, prefab);
-            all.Add(item);
-        }
+            item = CreateItem(prefab);
         item.Show(parent, position, prefab.transform.localScale);
-        return item.gameObject;
+        return item;
+    }
+
+    /// <summary>貸出を行わず、指定数まで非表示の項目を準備する。</summary>
+    public void Prewarm(GameObject prefab, int count)
+    {
+        if (disposed || prefab == null || count <= 0) return;
+        if (!available.TryGetValue(prefab, out var items))
+            available.Add(prefab, items = new Stack<CombatPresentationItem>());
+        int target = Mathf.Min(count, MaxInactivePerPrefab);
+        while (items.Count < target) items.Push(CreateItem(prefab));
+    }
+
+    /// <summary>非表示の保管先で生成し、初回貸出前に参照を取得する。</summary>
+    CombatPresentationItem CreateItem(GameObject prefab)
+    {
+        // 準備中は表示や粒子再生を開始しない。
+        var instance = UnityEngine.Object.Instantiate(prefab, storage, false);
+        instance.SetActive(false);
+        var item = instance.AddComponent<CombatPresentationItem>();
+        item.Initialize(this, prefab);
+        all.Add(item);
+        return item;
     }
 
     /// <summary>貸出中の表示物を保管先へ戻し、上限を超えた分を破棄する。</summary>

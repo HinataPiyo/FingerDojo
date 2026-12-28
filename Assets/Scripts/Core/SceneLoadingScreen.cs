@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -8,11 +9,14 @@ using UnityEngine.UI;
 public sealed partial class SceneLoadingScreen : MonoBehaviour
 {
     const string LoadingScene = "LoadScene";
-    const string DefaultScene = "TitleScene";
-    const float InitialWaitSeconds = 1f;
+    const string DefaultScene = "HomeScene";
+    const float InitialWaitSeconds = 0.5f;
     const float CompletionWaitSeconds = 0.5f;
 
     [SerializeField] Slider progressSlider;
+    [Header("遷移先の事前準備")]
+    [SerializeField] string[] titleGifs = { "HowToPlay/Techniqueコマンド入力方法.gif" };
+    [SerializeField] AudioListSO battleAudio;
 
     static string destination;
     static bool isLoading;
@@ -91,6 +95,25 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
         SetProgress(0f);
         // ロード画面を表示してから、実時間で1秒待って読み込みを開始する。
         yield return new WaitForSecondsRealtime(InitialWaitSeconds);
+        // シーン有効化待ちでUnityの非同期キューが止まらないよう、素材準備を先に終える。
+        if (destination == DefaultScene && titleGifs != null && titleGifs.Length > 0)
+        {
+            for (int i = 0; i < titleGifs.Length; i++)
+            {
+                yield return GifAssetCache.Preload(titleGifs[i]);
+                SetProgress(0.4f * (i + 1) / titleGifs.Length);
+            }
+        }
+        else if (destination == "GameScene" && battleAudio != null)
+        {
+            var clips = new List<AudioClip>(battleAudio.GetPreloadEffects());
+            for (int i = 0; i < clips.Count; i++)
+            {
+                yield return PrepareAudio(clips[i]);
+                SetProgress(0.4f * (i + 1) / clips.Count);
+            }
+        }
+        SetProgress(0.4f);
         AsyncOperation operation = TryLoad(destination);
         if (operation == null && destination != DefaultScene &&
             Application.CanStreamedLevelBeLoaded(DefaultScene))
@@ -108,7 +131,7 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
         operation.allowSceneActivation = false;
         while (operation.progress < 0.9f)
         {
-            SetProgress(operation.progress / 0.9f);
+            SetProgress(0.4f + 0.6f * operation.progress / 0.9f);
             yield return null;
         }
         SetProgress(1f);
@@ -117,6 +140,22 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
         if (FadeScreen.Instance != null)
             yield return FadeScreen.Instance.FadeToBlack();
         operation.allowSceneActivation = true;
+    }
+
+    /// <summary>短い効果音のデータを準備し、失敗や時間超過でも遷移を止めない。</summary>
+    static IEnumerator PrepareAudio(AudioClip clip)
+    {
+        if (clip == null || clip.loadState == AudioDataLoadState.Loaded) yield break;
+        if (clip.loadState == AudioDataLoadState.Unloaded && !clip.LoadAudioData())
+        {
+            Debug.LogWarning($"音声の事前読み込みを開始できません: {clip.name}");
+            yield break;
+        }
+        float deadline = Time.realtimeSinceStartup + 10f;
+        while (clip.loadState == AudioDataLoadState.Loading && Time.realtimeSinceStartup < deadline)
+            yield return null;
+        if (clip.loadState != AudioDataLoadState.Loaded)
+            Debug.LogWarning($"音声の事前読み込み未完了: {clip.name} ({clip.loadState})");
     }
 
     /// <summary>Sliderの設定範囲に合わせて進捗を反映する。</summary>
@@ -147,6 +186,8 @@ public sealed partial class SceneLoadingScreen : MonoBehaviour
             return;
         }
         if (!isLoading || scene.name != destination) return;
+        // 旧タイトルの表示が破棄された後で、借用されていたGIFを解放する。
+        if (scene.name != DefaultScene) GifAssetCache.Clear();
         if (Application.isEditor || Debug.isDebugBuild)
             Debug.Log($"SceneLoad {scene.name}: {(Time.realtimeSinceStartupAsDouble - started) * 1000:F1} ms");
         ResetRequest();

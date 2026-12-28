@@ -10,6 +10,14 @@ public class AudioManager : SceneSingleton<AudioManager>
 
     [SerializeField] AudioListSO audioList;
 
+    /// <summary>各シーンの再生開始時に保存済みの音量をMixerへ復元する。</summary>
+    void Start()
+    {
+        var group = source_SE != null ? source_SE.outputAudioMixerGroup : null;
+        if (group == null && source_BGM != null) group = source_BGM.outputAudioMixerGroup;
+        if (group != null) AudioVolumeSettings.Restore(group.audioMixer);
+    }
+
     /// <summary>休憩中はオーラ1をループ再生し、休憩終了時に停止する。</summary>
     public void SetRestRest(bool active)
     {
@@ -81,4 +89,26 @@ public class AudioManager : SceneSingleton<AudioManager>
     /// <summary>ブレイク成立音を再生する。</summary>
     public void BreakOut() => PlaySE("break_out");
 
+}
+
+/// <summary>音量の保存キーとMixerのdB変換を共有する。</summary>
+public static class AudioVolumeSettings
+{
+    public const float MinDb = -80f;
+    public const string Master = "Master", Bgm = "BGM", Se = "SE";
+    public const string PrefPrefix = "AudioVolume.";
+
+    /// <summary>線形音量をMixerのdB値に変換する。</summary>
+    public static float ToDb(float volume) => volume <= 0f ? MinDb : Mathf.Max(MinDb, 20f * Mathf.Log10(volume));
+
+    /// <summary>保存済みの項目だけをMixerに適用する。</summary>
+    public static void Restore(UnityEngine.Audio.AudioMixer mixer)
+    {
+        if (mixer == null) return;
+        foreach (string parameter in new[] { Master, Bgm, Se })
+        {
+            string key = PrefPrefix + parameter;
+            if (PlayerPrefs.HasKey(key)) mixer.SetFloat(parameter, ToDb(PlayerPrefs.GetFloat(key)));
+        }
+    }
 }

@@ -218,7 +218,9 @@ public sealed class EnemyAIDifficultyEditor : Editor
         float effectiveThreat = scenario == PlayerScenario.Taunt ? Mathf.Min(EnemyAIConstants.ThreatMax, threat + r.ThreatFromTaunt) : threat;
         bool allowFeint = scenario == PlayerScenario.Idle || scenario == PlayerScenario.Taunt || scenario == PlayerScenario.Rest;
         var weights = OpponentDecisionEngine.GetNormalWeights(r, effectiveThreat, allowFeint,
-            OpponentDecisionEngine.RecoveryRestScale(r, recovery));
+            OpponentDecisionEngine.RecoveryRestScale(r, recovery), OpponentDecisionEngine.HasSufficientResources(recovery));
+        if (OpponentDecisionEngine.HasSufficientResources(recovery))
+            EditorGUILayout.HelpBox("HP・STがともに80%以上で指撃費用を払えるため、休憩の重みを煽り候補へ移します。煽り候補は継続抽選により技になる場合があります。", MessageType.Info);
         float total = 0f;
         foreach (var item in weights) total += item.Weight;
         Section("次の通常抽選の割合");

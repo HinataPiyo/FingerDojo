@@ -47,11 +47,17 @@ public class TimeStop : SceneSingleton<TimeStop>
         endTime = 0f;
     }
 
-    /// <summary>無効化時に低速演出を停止して時間倍率を復元する。</summary>
-    void OnDisable()
+    /// <summary>低速演出を中断し、変更前の時間倍率に戻す。</summary>
+    public void Cancel()
     {
         if (effect == null) return;
         StopCoroutine(effect);
         RestoreTime();
+    }
+
+    /// <summary>無効化時に低速演出を停止して時間倍率を復元する。</summary>
+    void OnDisable()
+    {
+        Cancel();
     }
 }

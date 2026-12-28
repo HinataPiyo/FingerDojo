@@ -3,14 +3,14 @@ using UnityEngine;
 
 
 /// <summary>遷移先のシーンを表す。</summary>
-public enum SceneName { Title, Game }
+public enum SceneName { Home, Game }
 
 [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
 public partial class SceneChangeManager : SceneSingleton<SceneChangeManager>
 {
     static Dictionary<SceneName, string> scenePaths = new Dictionary<SceneName, string>()
     {
-        { SceneName.Title, "TitleScene" },
+        { SceneName.Home, "HomeScene" },
         { SceneName.Game, "GameScene" }
     };
 

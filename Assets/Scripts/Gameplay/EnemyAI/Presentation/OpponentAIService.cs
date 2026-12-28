@@ -17,8 +17,12 @@ namespace FingerDojo.EnemyAI.Presentation
         /// <summary>観測値から敵の行動意図を取得する。</summary>
         public OpponentIntent Decide(OpponentObservation observation, bool techniqueCycle = false, int tauntCount = 0, bool atMax = false) =>
             engine.Decide(observation, techniqueCycle, tauntCount, atMax);
-        /// <summary>プレイヤーの行動履歴の時間を進める。</summary>
-        public void Tick(float deltaTime) => patterns.Tick(deltaTime);
+        /// <summary>行動履歴と攻撃意欲を進める。通常判断を保留している間も更新する。</summary>
+        public void Tick(float deltaTime)
+        {
+            patterns.Tick(deltaTime);
+            engine.Tick(deltaTime);
+        }
         /// <summary>プレイヤーの攻撃を履歴に記録する。</summary>
         public void RecordPlayerAttack() => patterns.RecordPlayerAttack();
         /// <summary>煽りによる攻撃意欲を加算する。</summary>

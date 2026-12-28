@@ -38,16 +38,16 @@ public partial class GlobalVolumeEffect : SceneSingleton<GlobalVolumeEffect>
     /// <summary>被ダメージのVolume演出を再生する。</summary>
     public void TakeDamage() { SetBloom(0.3f); SetChromatic(0.3f); }
     /// <summary>技命中のVolume演出を再生する。</summary>
-    public void Technique() { SetBloom(0.3f); SetChromatic(0.4f, 0.5f); SetLens(-0.5f); }
+    public void Technique() { SetBloom(5f, 0.2f); SetChromatic(0.4f, 0.25f); SetLens(-0.5f); }
     /// <summary>ブレイク成立のVolume演出を再生する。</summary>
     public void BreakOut() { SetBloom(0.9f); SetChromatic(0.4f); SetLens(0.2f); }
 
     /// <summary>Bloom強度の演出を開始する。</summary>
-    void SetBloom(float target)
+    void SetBloom(float target, float hold = DefaultHold)
     {
         if (!ready) return;
         Pulse(ref bloomEffect, () => bloom.intensity.value, v => bloom.intensity.value = v,
-            target, defaultBloom, DefaultHold);
+            target, defaultBloom, hold);
     }
 
     /// <summary>色収差の演出を指定時間保持する。</summary>

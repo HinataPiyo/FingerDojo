@@ -1,6 +1,6 @@
 using System;
 
-/// <summary>Owns a combatant's primary state and its frame-based lifetime.</summary>
+/// <summary>戦闘参加者の主状態と、時間で終了する状態の経過時間を管理する。</summary>
 public sealed class CombatStateMachine
 {
     readonly Func<StateType, float> durationFor;
@@ -54,14 +54,17 @@ public sealed class CombatStateMachine
     public bool Tick(float deltaTime)
     {
         if (CurrentState == StateType.None || duration <= 0f) return false;
-        if (CurrentState == StateType.FingerStrike || CurrentState == StateType.Technique) return true;
+        // 指撃と技の成功状態は、アニメーションまたは連撃の完了通知で終了する。
+        if (CurrentState == StateType.FingerStrike || CurrentState == StateType.Technique
+            || CurrentState == StateType.TechniqueSuccess) return false;
 
         elapsed += deltaTime;
         if (elapsed < duration) return false;
 
         StateType expiredState = CurrentState;
         onExpired(expiredState);
-        TryTransitionTo(StateType.None);
+        // 終了通知が別の状態へ遷移した場合、その遷移を上書きしない。
+        if (CurrentState == expiredState) TryTransitionTo(StateType.None);
         return true;
     }
 }

@@ -6,10 +6,9 @@ using UnityEngine.Serialization;
 [System.Serializable]
 public sealed class CombatantData
 {
-    // --- ステート変更後（効果継続時間がない状態の場合）の解除時間
+    /// <summary> ステート変更後（効果継続時間がない状態の場合）の解除時間 </summary>
     public static class ActiveTime
     {
-        public static readonly float FingerStrike = 0.5f;
         public static readonly float Hit = 0.25f;
         public static readonly float Counter = 0.3f;
         public static readonly float TechniqueSuccess = 0.5f;
