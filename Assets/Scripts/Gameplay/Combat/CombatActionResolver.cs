@@ -89,14 +89,11 @@ public partial class CombatActionResolver
                 defender.Counter.CounterSuccess();
                 if (AudioManager.Instance != null) AudioManager.Instance.Counter_Success();
                 bool broke = attacker.Break.BreakCountDown();
+                // BreakOutが成立した場合はその演出を優先し、反撃連撃では再生を繰り返さない。
+                if (!broke) CombatEffects.Play(CombatEffectCue.TechniqueCounter);
                 for (int counterHit = 0; counterHit < 5; counterHit++)
                 {
                     if (attacker.Stats.Health <= 0f || defender.Stats.Health <= 0f) break;
-                    // 強い演出は初段だけ再生し、BreakOutの演出も上書きしない。
-                    if (!broke && counterHit == 0)
-                    {
-                        CombatEffects.Play(CombatEffectCue.TakeDamage);
-                    }
                     attacker.Stats.ApplyDamage(TechniqueCounterRetaliationDamage, DamageKind.CounterTechnique);
                     if (AudioManager.Instance != null) AudioManager.Instance.Hit();
                     if (counterHit < 4) yield return TechniqueNextDamageDelay;

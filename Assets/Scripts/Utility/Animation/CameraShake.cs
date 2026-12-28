@@ -20,11 +20,13 @@ public class CameraShake : SceneSingleton<CameraShake>
     /// <summary>指撃命中の振動を再生する。</summary>
     public void ShakeFingerStrike() => Shake(0.2f, 2f, 1f);
     /// <summary>Counter成功の振動を再生する。</summary>
-    public void ShakeCounter() => Shake(0.2f, 1.5f, 1f);
+    public void ShakeCounter() => Shake(0.4f, 2.5f, 0.5f);
+    /// <summary>技をCounterした際の振動を再生する。初期値は通常Counterと共通にする。</summary>
+    public void ShakeTechniqueCounter() => Shake(0.4f, 2.5f, 0.5f);
     /// <summary>被ダメージの振動を再生する。</summary>
     public void ShakeTakeDamage() => Shake(0.1f, 2f, 1f);
     /// <summary>技命中の振動を再生する。</summary>
-    public void ShakeTechnique() => Shake(0.1f, 1.2f, 1.2f);
+    public void ShakeTechnique() => Shake(0.6f, 1.2f, 1.2f);
     /// <summary>ブレイク成立の振動を再生する。</summary>
     public void ShakeBreakOut() => Shake(0.5f, 1.2f, 1.5f);
 
