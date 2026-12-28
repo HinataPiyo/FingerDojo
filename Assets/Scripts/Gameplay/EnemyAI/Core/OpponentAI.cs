@@ -60,6 +60,8 @@ namespace FingerDojo.EnemyAI.Core
         public const float RepeatWindowSeconds = 4f;
         public const int RepeatAttackCount = 3;
         public const float RestStaminaThreshold = 5f;
+        // 両方が8割以上で行動費用も払える場合は休憩を控える。
+        public const float SufficientResourceRatio = .8f;
     }
 
     /// <summary>行動判断に必要な戦闘状況をまとめる。</summary>
@@ -142,19 +144,20 @@ namespace FingerDojo.EnemyAI.Core
         /// <summary>予約中や行動中も試合時間に応じて攻撃意欲を減衰させる。</summary>
         public void Tick(float deltaTime) => threat = Math.Max(0f, threat - Math.Max(0f, deltaTime) * EnemyAIConstants.ThreatDecayPerSecond);
         /// <summary>実行時の抽選とEditorの割合表示で共通の通常行動候補を作る。</summary>
-        public static List<ActionWeight> GetNormalWeights(DifficultyRules rules, float threat, bool allowFeint = false, float restScale = 1f)
+        public static List<ActionWeight> GetNormalWeights(DifficultyRules rules, float threat, bool allowFeint = false, float restScale = 1f, bool preferTaunt = false)
         {
             var result = new List<ActionWeight>();
-            FillNormalWeights(result, rules, threat, allowFeint, restScale);
+            FillNormalWeights(result, rules, threat, allowFeint, restScale, preferTaunt);
             return result;
         }
         /// <summary>実行時とEditorで共通の候補を指定リストへ構築する。</summary>
-        static void FillNormalWeights(List<ActionWeight> result, DifficultyRules rules, float threat, bool allowFeint, float restScale)
+        static void FillNormalWeights(List<ActionWeight> result, DifficultyRules rules, float threat, bool allowFeint, float restScale, bool preferTaunt)
         {
             result.Clear();
             Add(result, OpponentIntent.Attack, rules.AttackWeight + threat);
-            Add(result, OpponentIntent.Rest, rules.RestWeight * restScale);
-            Add(result, OpponentIntent.Taunt, rules.TauntWeight);
+            // 回復が十分なら休憩の重みを煽り候補へ移し、既存の技倍率・継続抽選を維持する。
+            if (!preferTaunt) Add(result, OpponentIntent.Rest, rules.RestWeight * restScale);
+            Add(result, OpponentIntent.Taunt, rules.TauntWeight + (preferTaunt ? rules.RestWeight : 0f));
             Add(result, OpponentIntent.Technique, rules.TechniqueWeight);
             if (rules.CounterAsNormalAction) Add(result, OpponentIntent.Counter, rules.NormalCounterWeight);
             if (allowFeint) Add(result, OpponentIntent.Feint, rules.FeintWeight);
@@ -166,6 +169,7 @@ namespace FingerDojo.EnemyAI.Core
         {
             if (strikeStartup) return stamina >= counterCost ? FeintFollowUp.Counter : FeintFollowUp.Wait;
             if (playerBusy) return FeintFollowUp.Wait;
+            if (recovery.HasValue && HasSufficientResources(recovery.Value)) return FeintFollowUp.Attack;
             if (rules != null && rules.Difficulty < EnemyDifficulty.Master && recovery.HasValue)
             {
                 var s = recovery.Value;
@@ -180,9 +184,15 @@ namespace FingerDojo.EnemyAI.Core
         /// <summary>スタミナが休憩優先の基準を下回るか判定する。</summary>
         public static bool NeedsRest(DifficultyRules rules, float stamina) =>
             stamina < EnemyAIConstants.RestStaminaThreshold * Math.Max(0f, rules.StaminaCostMultiplier);
+        /// <summary>HPとSTが十分で、指撃費用も支払えるかを判定する。</summary>
+        public static bool HasSufficientResources(RecoverySnapshot s) =>
+            s.MaxHealth > 0f && s.MaxStamina > 0f && s.Stamina >= s.ActionCost &&
+            s.Health / s.MaxHealth >= EnemyAIConstants.SufficientResourceRatio &&
+            s.Stamina / s.MaxStamina >= EnemyAIConstants.SufficientResourceRatio;
         /// <summary>EasyからHardでは有効回復量によって休憩重みを調整する。</summary>
         public static float RecoveryRestScale(DifficultyRules rules, RecoverySnapshot s)
         {
+            if (HasSufficientResources(s)) return 0f;
             if (rules.Difficulty >= EnemyDifficulty.Master) return 1f;
             float hpGain = EffectiveGain(s.Health, s.MaxHealth, s.HealthPerSecond, s.Duration);
             float stGain = EffectiveGain(s.Stamina, s.MaxStamina, s.StaminaPerSecond, s.Duration);
@@ -201,6 +211,7 @@ namespace FingerDojo.EnemyAI.Core
         /// <summary>行動費用が不足し、休憩でスタミナを回復できる場合に休憩を優先する。</summary>
         public static bool NeedsRecoveryRest(DifficultyRules rules, float stamina, RecoverySnapshot? recovery)
         {
+            if (recovery.HasValue && HasSufficientResources(recovery.Value)) return false;
             if (rules.Difficulty >= EnemyDifficulty.Master || !recovery.HasValue) return NeedsRest(rules, stamina);
             var s = recovery.Value;
             return stamina < s.ActionCost && EffectiveGain(s.Stamina, s.MaxStamina, s.StaminaPerSecond, s.Duration) > 0f;
@@ -215,7 +226,8 @@ namespace FingerDojo.EnemyAI.Core
             if(techniqueCycle) return ChooseTechniqueCycle(tauntCount, atMax);
             float restScale = o.Recovery.HasValue ? RecoveryRestScale(rules, o.Recovery.Value) : 1f;
             // 判断ごとに候補リストを再利用し、Editorの表示も同じ構築規則を使う。
-            FillNormalWeights(normalWeights, rules, threat, !o.PlayerIsAttacking && !o.PlayerIsUsingTechnique && !o.PlayerIsCounter, restScale);
+            bool preferTaunt = o.Recovery.HasValue && HasSufficientResources(o.Recovery.Value);
+            FillNormalWeights(normalWeights, rules, threat, !o.PlayerIsAttacking && !o.PlayerIsUsingTechnique && !o.PlayerIsCounter, restScale, preferTaunt);
             var items = normalWeights;
             float total=0; foreach(var item in items) total+=item.Weight;
             if(total<=0f) return OpponentIntent.None;

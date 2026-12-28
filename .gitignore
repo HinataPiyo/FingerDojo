@@ -82,3 +82,6 @@ crashlytics-build.properties
 # ローカルのエージェント指示ファイル
 AGENT.md
 AGENTS.md
+
+# Unity Profiler captures (local measurements)
+/ProfilerCaptures/
